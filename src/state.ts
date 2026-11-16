@@ -1,6 +1,15 @@
 import { batch, observable } from '@legendapp/state'
 
-import { LEVELS, MATCH_THRESHOLD, PIPES, similarity, type Tone } from './game.ts'
+import { LEVELS } from './engine/levels.ts'
+import { MATCH_THRESHOLD, PIPES, phaseFor, similarity, type Tone } from './engine/signal.ts'
+
+export type LogKind = 'info' | 'ok' | 'warn' | 'err'
+export interface LogEntry {
+    id: number
+    at: number
+    kind: LogKind
+    text: string
+}
 
 interface GameState {
     level: number
@@ -10,11 +19,15 @@ interface GameState {
     charging: boolean
     status: 'playing' | 'solved'
     sound: boolean
-    hints: boolean
+    audio: 'locked' | 'ready' | 'error'
+    assist: boolean
     manual: boolean
-    notice: string
-    audioError: string
+    log: LogEntry[]
 }
+
+const bootedAt = performance.now()
+const sequence = { id: 0 }
+const entry = (text: string, kind: LogKind = 'info'): LogEntry => ({ id: sequence.id++, at: performance.now() - bootedAt, kind, text })
 
 export const game$ = observable<GameState>({
     level: 0,
@@ -24,42 +37,48 @@ export const game$ = observable<GameState>({
     charging: false,
     status: 'playing',
     sound: true,
-    hints: false,
+    audio: 'locked',
+    assist: false,
     manual: false,
-    notice: 'A blank signal. A world of possibilities.',
-    audioError: '',
+    log: [entry('harmonic engine online'), entry(`${LEVELS[0]!.code} loaded :: ${LEVELS[0]!.name}`)],
 })
 
+export const say = (text: string, kind: LogKind = 'info') => game$.log.set((log) => [...log.slice(-23), entry(text, kind)])
+
 export const currentLevel = () => LEVELS[game$.level.peek()]!
-export const currentMix = () => {
+export const currentMix = (): Tone[] => {
     const state = game$.peek()
     return state.charging ? [...state.tones, { pipe: state.selected, amplitude: state.charge }] : state.tones
 }
+
+export const degrees = (index: number) => Math.round((phaseFor(index) * 180) / Math.PI)
+const describe = (tone: Tone, index: number) => `${PIPES[tone.pipe]!.name} a=${tone.amplitude.toFixed(2)} φ=${degrees(index)}°`
 
 export const cancelCharge = () => {
     const wasCharging = game$.charging.peek()
     batch(() => {
         game$.charging.set(false)
         game$.charge.set(0)
-        if (wasCharging) game$.notice.set('Breath cancelled. Your placed tones are unchanged.')
+        if (wasCharging) say('breath aborted', 'warn')
     })
 }
 
-export const move = (direction: number) => {
+export const select = (pipe: number) => {
     if (game$.charging.peek() || game$.status.peek() === 'solved') return
-    game$.selected.set((selected) => Math.max(0, Math.min(PIPES.length - 1, selected + direction)))
+    game$.selected.set(Math.max(0, Math.min(PIPES.length - 1, pipe)))
 }
+
+export const move = (direction: number) => select(game$.selected.peek() + direction)
 
 export const startCharge = () => {
     if (game$.status.peek() === 'solved') return
     if (game$.tones.peek().length >= currentLevel().tones.length) {
-        game$.notice.set('All tone slots are filled. Undo a tone or clear the sequence to refine it.')
+        say('phase memory full :: undo [Z] or clear [R]', 'warn')
         return
     }
     batch(() => {
         game$.charge.set(0)
         game$.charging.set(true)
-        game$.notice.set('Breathe in. Release either key to place your tone.')
     })
 }
 
@@ -67,43 +86,48 @@ export const commitCharge = () => {
     if (!game$.charging.peek()) return
     const { charge, tones, selected } = game$.peek()
     batch(() => {
-        cancelCharge()
+        game$.charging.set(false)
+        game$.charge.set(0)
         if (charge === 0) {
-            game$.notice.set('Hold both keys a little longer to charge a tone.')
+            say('breath too short :: hold both keys longer', 'warn')
             return
         }
-        const next = [...tones, { pipe: selected, amplitude: charge }]
+        const tone = { pipe: selected, amplitude: charge }
+        const next = [...tones, tone]
         game$.tones.set(next)
+        say(`push [${tones.length}] ${describe(tone, tones.length)}`)
         const target = currentLevel().tones
-        if (next.length === target.length && similarity(next, target) >= MATCH_THRESHOLD) {
+        if (next.length < target.length) return
+        const score = similarity(next, target)
+        if (score >= MATCH_THRESHOLD) {
             game$.status.set('solved')
-            game$.notice.set('Resonance found. A little chaos, perfectly in tune.')
+            say(`SIGNAL LOCKED :: match ${score.toFixed(1)}%`, 'ok')
         } else {
-            game$.notice.set(
-                next.length === target.length
-                    ? 'Listen, compare, refine. Undo the last tone to try a different breath.'
-                    : `${PIPES[selected]!.name} placed at ${Math.round(charge * 100)}%. Choose your next frequency.`
-            )
+            say(`mismatch :: ${score.toFixed(1)}% < ${MATCH_THRESHOLD}% :: undo to refine`, 'err')
         }
     })
 }
 
 export const undo = () => {
+    if (game$.tones.peek().length === 0) return
     batch(() => {
         cancelCharge()
         game$.tones.set((tones) => tones.slice(0, -1))
         game$.status.set('playing')
-        game$.notice.set('One breath back. Take your time.')
+        say(`pop [${game$.tones.peek().length}]`)
     })
 }
 
 export const reset = (level = game$.level.peek()) => {
+    const changed = level !== game$.level.peek()
     batch(() => {
         cancelCharge()
         game$.level.set(level)
         game$.selected.set(0)
         game$.tones.set([])
         game$.status.set('playing')
-        game$.notice.set('A blank signal. A world of possibilities.')
+        say(changed ? `${LEVELS[level]!.code} loaded :: ${LEVELS[level]!.name}` : 'phase memory cleared')
     })
 }
+
+export const advance = () => reset((game$.level.peek() + 1) % LEVELS.length)

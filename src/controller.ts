@@ -1,0 +1,195 @@
+import { useEffect, useState } from 'react'
+
+import { AudioEngine } from './engine/audio.ts'
+import { Display, type Scene } from './engine/display.ts'
+import { TwoKeyInput, type Side } from './engine/input.ts'
+import { LEVELS } from './engine/levels.ts'
+import { spectrum, type Tone } from './engine/signal.ts'
+import {
+    advance,
+    cancelCharge,
+    commitCharge,
+    currentLevel,
+    currentMix,
+    game$,
+    move,
+    reset,
+    select,
+    startCharge,
+    undo,
+} from './state.ts'
+
+const keySide: Record<string, Side | undefined> = {
+    ShiftLeft: 'left',
+    ArrowLeft: 'left',
+    ShiftRight: 'right',
+    ArrowRight: 'right',
+}
+
+const sceneOf = (): Scene => {
+    const state = game$.peek()
+    return {
+        target: spectrum(LEVELS[state.level]!.tones),
+        mix: spectrum(currentMix()),
+        selected: state.selected,
+        assist: state.assist,
+        solved: state.status === 'solved',
+    }
+}
+
+class Controller {
+    readonly display = new Display()
+    /** Recreated per mount so StrictMode remounts never reuse a disposed engine. */
+    audio!: AudioEngine
+    readonly input = new TwoKeyInput({
+        move,
+        start: startCharge,
+        charge: (amplitude) => {
+            if (game$.charging.peek()) game$.charge.set(amplitude)
+        },
+        commit: commitCharge,
+        cancel: cancelCharge,
+    })
+    private frame = 0
+
+    press(id: string, side: Side) {
+        void this.unlock()
+        this.input.down(id, side, performance.now())
+        this.wake()
+    }
+
+    release(id: string) {
+        this.input.up(id, performance.now())
+    }
+
+    /** Aborts any gesture and audio; placed tones are kept. */
+    stop = () => {
+        this.input.cancel()
+        this.audio.silence()
+        cancelAnimationFrame(this.frame)
+        this.frame = 0
+    }
+
+    listen = (tones: Tone[]) => {
+        this.stop()
+        void this.play(tones)
+    }
+
+    private async play(tones: Tone[]) {
+        await this.unlock()
+        this.audio.present(spectrum(tones))
+    }
+
+    unlock() {
+        return game$.sound.peek() ? this.audio.unlock() : Promise.resolve()
+    }
+
+    mount() {
+        this.audio = new AudioEngine((state) => game$.audio.set(state))
+        const keydown = (event: KeyboardEvent) => {
+            if (game$.manual.peek() || event.metaKey || event.ctrlKey || event.altKey) return
+            const element = event.target
+            if (element instanceof HTMLElement && element.matches('input, textarea, select, [contenteditable="true"]')) return
+            const side = keySide[event.code]
+            if (side) {
+                event.preventDefault()
+                if (!event.repeat) this.press(event.code, side)
+                return
+            }
+            if (event.repeat) return
+            const digit = /^Digit([1-6])$/u.exec(event.code)?.[1]
+            const solved = game$.status.peek() === 'solved'
+            const keymap: Record<string, (() => void) | undefined> = {
+                KeyZ: () => {
+                    this.stop()
+                    undo()
+                },
+                KeyR: () => {
+                    this.stop()
+                    reset()
+                },
+                Escape: this.stop,
+                KeyA: () => game$.assist.set((v) => !v),
+                KeyM: () => game$.sound.set((v) => !v),
+                KeyT: () => this.listen(currentLevel().tones),
+                KeyY: () => this.listen(game$.tones.peek()),
+                Enter: solved
+                    ? () => {
+                          this.stop()
+                          advance()
+                      }
+                    : undefined,
+            }
+            const action = digit ? () => select(Number(digit) - 1) : keymap[event.code]
+            if (!action) return
+            event.preventDefault()
+            action()
+        }
+        const keyup = (event: KeyboardEvent) => {
+            if (Object.hasOwn(keySide, event.code)) this.release(event.code)
+        }
+        const visibility = () => {
+            if (document.hidden) this.stop()
+        }
+
+        let wasCharging = false
+        let lastTones = game$.tones.peek()
+        const sync = () => {
+            const state = game$.peek()
+            this.display.update(sceneOf())
+            if (!state.sound) {
+                this.audio.silence()
+            } else if (state.charging) {
+                this.audio.present(spectrum(currentMix()), null)
+                this.audio.breath(state.selected, state.charge)
+            } else if (state.tones !== lastTones) {
+                this.audio.breath(0, 0)
+                this.audio.present(spectrum(state.tones))
+            } else if (wasCharging) {
+                this.audio.silence()
+            }
+            wasCharging = state.charging
+            lastTones = state.tones
+        }
+        const unsubscribe = [
+            game$.onChange(sync),
+            game$.manual.onChange(({ value }) => {
+                if (value) this.stop()
+            }),
+        ]
+        sync()
+
+        globalThis.addEventListener('keydown', keydown)
+        globalThis.addEventListener('keyup', keyup)
+        window.addEventListener('blur', this.stop)
+        document.addEventListener('visibilitychange', visibility)
+        return () => {
+            for (const off of unsubscribe) off()
+            globalThis.removeEventListener('keydown', keydown)
+            globalThis.removeEventListener('keyup', keyup)
+            window.removeEventListener('blur', this.stop)
+            document.removeEventListener('visibilitychange', visibility)
+            this.stop()
+            this.audio.dispose()
+            this.display.dispose()
+        }
+    }
+
+    /** The input clock runs only while a control is held. */
+    private wake() {
+        if (this.frame) return
+        const tick = (now: number) => {
+            this.input.tick(now)
+            this.frame = this.input.active ? requestAnimationFrame(tick) : 0
+        }
+        this.frame = requestAnimationFrame(tick)
+    }
+}
+
+export type { Controller }
+
+export const useController = () => {
+    const [controller] = useState(() => new Controller())
+    useEffect(() => controller.mount(), [controller])
+    return controller
+}

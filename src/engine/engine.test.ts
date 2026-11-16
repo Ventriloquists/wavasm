@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
-import { CHARGE_MS, LEVELS, TwoKeyInput, sample, similarity } from './game.ts'
+import { TwoKeyInput } from './input.ts'
+import { LEVELS } from './levels.ts'
+import { CHARGE_MS, sample, similarity } from './signal.ts'
 
 void test('targets are exactly reconstructable; silence and reordered phases do not match', () => {
     for (const level of LEVELS) {
