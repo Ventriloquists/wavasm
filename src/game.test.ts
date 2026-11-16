@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { mock, test } from 'node:test'
+
+import { CHARGE_MS, LEVELS, TwoKeyInput, sample, similarity } from './game.ts'
+
+void test('targets are exactly reconstructable; silence and reordered phases do not match', () => {
+    for (const level of LEVELS) {
+        assert.equal(similarity(level.tones, level.tones), 100)
+        assert.equal(similarity([], level.tones), 0)
+        assert.ok(similarity(level.tones.toReversed(), level.tones) < 95)
+    }
+    assert.equal(similarity([{ pipe: 0, amplitude: 0.75 }], [{ pipe: 0, amplitude: 1 }]), 75)
+    assert.ok(
+        Math.abs(
+            sample(
+                [
+                    { pipe: 0, amplitude: 0.5 },
+                    { pipe: 1, amplitude: 0.3 },
+                ],
+                0
+            ) - 0.3
+        ) < 1e-6
+    )
+})
+
+void test('a chord preserves selection, saturates, and commits once without residual movement', () => {
+    const moves: number[] = []
+    let charge = 0
+    let commits = 0
+    const input = new TwoKeyInput({
+        move: (direction) => {
+            moves.push(direction)
+        },
+        start: mock.fn(),
+        charge: (value) => {
+            charge = value
+        },
+        commit: () => {
+            commits++
+        },
+        cancel: mock.fn(),
+    })
+    input.down('ShiftLeft', 'left', 0)
+    input.down('ShiftRight', 'right', 50)
+    input.tick(CHARGE_MS * 2)
+    assert.equal(charge, 1)
+    input.up('ShiftRight', CHARGE_MS * 2 + 1)
+    input.tick(CHARGE_MS * 3)
+    input.up('ShiftLeft', CHARGE_MS * 3 + 1)
+    assert.equal(commits, 1)
+    assert.deepEqual(moves, [])
+})
+
+void test('taps move once; duplicate-side bindings and cancelled charges never commit early', () => {
+    const moves: number[] = []
+    let commits = 0
+    const input = new TwoKeyInput({
+        move: (direction) => {
+            moves.push(direction)
+        },
+        start: mock.fn(),
+        charge: mock.fn(),
+        commit: () => {
+            commits++
+        },
+        cancel: mock.fn(),
+    })
+    input.down('ArrowRight', 'right', 0)
+    input.up('ArrowRight', 40)
+    assert.deepEqual(moves, [1])
+    input.down('ShiftLeft', 'left', 100)
+    input.down('ArrowLeft', 'left', 110)
+    input.down('ShiftRight', 'right', 120)
+    input.up('ShiftLeft', 500)
+    assert.equal(commits, 0)
+    input.cancel()
+    input.up('ShiftRight', 700)
+    assert.equal(commits, 0)
+    assert.equal(input.active, false)
+})

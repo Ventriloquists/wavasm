@@ -1,11 +1,8 @@
 {
     "$schema": "https://json.schemastore.org/tsconfig",
     "compilerOptions": {
-        "lib": [
-            "ESNext",
-            "WebWorker",
-            "DOM"
-        ],
+        "types": ["vite/client", "node"],
+        "lib": ["ESNext", "WebWorker", "DOM"],
         "target": "es2025",
         "module": "esnext",
         "allowJs": true,
@@ -36,7 +33,7 @@
         "noUnusedParameters": false,
         "exactOptionalPropertyTypes": false,
         "noEmit": true,
-        "jsx": "preserve",
+        "jsx": "react-jsx",
         "experimentalDecorators": true,
         "useDefineForClassFields": true,
         "useUnknownInCatchVariables": true,
@@ -45,11 +42,6 @@
         "noImplicitReturns": false,
         "ignoreDeprecations": "6.0"
     },
-    "include": [
-        "*.mjs",
-        "*.ts"
-    ],
-    "exclude": [
-        "**/node_modules"
-    ]
+    "include": ["*.mjs", "*.ts", "src"],
+    "exclude": ["**/node_modules"]
 }
