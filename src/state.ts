@@ -1,7 +1,8 @@
 import { batch, observable } from '@legendapp/state'
+import { mulberry32 } from 'math/random'
 
-import { LEVELS } from './engine/levels.ts'
-import { MATCH_THRESHOLD, PIPES, phaseFor, similarity, type Tone } from './engine/signal.ts'
+import { LEVELS, randomLevel, type Level } from './engine/levels.ts'
+import { MATCH_THRESHOLD, MIN_CHARGE, PIPES, phaseFor, similarity, type Tone } from './engine/signal.ts'
 
 export type LogKind = 'info' | 'ok' | 'warn' | 'err'
 export interface LogEntry {
@@ -11,8 +12,15 @@ export interface LogEntry {
     text: string
 }
 
+export type Mode = 'campaign' | 'random'
+
 interface GameState {
-    level: number
+    mode: Mode
+    /** Campaign progress; kept while playing random targets. */
+    stage: number
+    /** Active target, authored or generated. */
+    target: Level
+    solvedRandom: number
     selected: number
     tones: Tone[]
     charge: number
@@ -30,7 +38,10 @@ const sequence = { id: 0 }
 const entry = (text: string, kind: LogKind = 'info'): LogEntry => ({ id: sequence.id++, at: performance.now() - bootedAt, kind, text })
 
 export const game$ = observable<GameState>({
-    level: 0,
+    mode: 'campaign',
+    stage: 0,
+    target: LEVELS[0]!,
+    solvedRandom: 0,
     selected: 0,
     tones: [],
     charge: 0,
@@ -45,7 +56,7 @@ export const game$ = observable<GameState>({
 
 export const say = (text: string, kind: LogKind = 'info') => game$.log.set((log) => [...log.slice(-23), entry(text, kind)])
 
-export const currentLevel = () => LEVELS[game$.level.peek()]!
+export const currentLevel = () => game$.target.peek()
 export const currentMix = (): Tone[] => {
     const state = game$.peek()
     return state.charging ? [...state.tones, { pipe: state.selected, amplitude: state.charge }] : state.tones
@@ -88,7 +99,7 @@ export const commitCharge = () => {
     batch(() => {
         game$.charging.set(false)
         game$.charge.set(0)
-        if (charge === 0) {
+        if (charge < MIN_CHARGE) {
             say('breath too short :: hold both keys longer', 'warn')
             return
         }
@@ -101,6 +112,7 @@ export const commitCharge = () => {
         const score = similarity(next, target)
         if (score >= MATCH_THRESHOLD) {
             game$.status.set('solved')
+            if (game$.mode.peek() === 'random') game$.solvedRandom.set((n) => n + 1)
             say(`SIGNAL LOCKED :: match ${score.toFixed(1)}%`, 'ok')
         } else {
             say(`mismatch :: ${score.toFixed(1)}% < ${MATCH_THRESHOLD}% :: undo to refine`, 'err')
@@ -118,16 +130,42 @@ export const undo = () => {
     })
 }
 
-export const reset = (level = game$.level.peek()) => {
-    const changed = level !== game$.level.peek()
+const load = (target: Level) => {
     batch(() => {
         cancelCharge()
-        game$.level.set(level)
+        game$.target.set(target)
         game$.selected.set(0)
         game$.tones.set([])
         game$.status.set('playing')
-        say(changed ? `${LEVELS[level]!.code} loaded :: ${LEVELS[level]!.name}` : 'phase memory cleared')
+        say(`${target.code} loaded :: ${target.name}`)
     })
 }
 
-export const advance = () => reset((game$.level.peek() + 1) % LEVELS.length)
+export const reset = () => {
+    batch(() => {
+        cancelCharge()
+        game$.selected.set(0)
+        game$.tones.set([])
+        game$.status.set('playing')
+        say('phase memory cleared')
+    })
+}
+
+const generate = () => randomLevel(mulberry32.seed())
+
+/** Next campaign sector, or a fresh random target in random mode. */
+export const advance = () => {
+    if (game$.mode.peek() === 'random') return load(generate())
+    const stage = (game$.stage.peek() + 1) % LEVELS.length
+    game$.stage.set(stage)
+    load(LEVELS[stage]!)
+}
+
+export const setMode = (mode: Mode) => {
+    if (mode === game$.mode.peek()) return
+    batch(() => {
+        game$.mode.set(mode)
+        say(`mode :: ${mode}`)
+        load(mode === 'random' ? generate() : LEVELS[game$.stage.peek()]!)
+    })
+}

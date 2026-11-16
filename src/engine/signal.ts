@@ -19,9 +19,11 @@ export const FUNDAMENTAL = 110
 export const frequencyOf = (pipe: number) => FUNDAMENTAL * PIPES[pipe]!.harmonic
 
 export const CHARGE_MS = 2000
-export const MATCH_THRESHOLD = 95
+export const MATCH_THRESHOLD = 90
+/** Shorter breaths are treated as accidental chords and not placed. */
+export const MIN_CHARGE = 0.02
 export const phaseFor = (index: number) => (index % 4) * (Math.PI / 2)
-export const chargeAt = (elapsed: number) => Math.round(clamp(elapsed / CHARGE_MS, 0, 1) * 20) / 20
+export const chargeAt = (elapsed: number) => clamp(elapsed / CHARGE_MS, 0, 1)
 
 /**
  * One phasor per pipe. A tone `a·sin(hθ + φ)` is the phasor `a∠φ`; tones on the

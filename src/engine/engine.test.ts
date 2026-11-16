@@ -3,13 +3,13 @@ import { mock, test } from 'node:test'
 
 import { TwoKeyInput } from './input.ts'
 import { LEVELS } from './levels.ts'
-import { CHARGE_MS, sample, similarity } from './signal.ts'
+import { CHARGE_MS, MATCH_THRESHOLD, sample, similarity } from './signal.ts'
 
 void test('targets are exactly reconstructable; silence and reordered phases do not match', () => {
     for (const level of LEVELS) {
         assert.equal(similarity(level.tones, level.tones), 100)
         assert.equal(similarity([], level.tones), 0)
-        assert.ok(similarity(level.tones.toReversed(), level.tones) < 95)
+        assert.ok(similarity(level.tones.toReversed(), level.tones) < MATCH_THRESHOLD)
     }
     assert.equal(similarity([{ pipe: 0, amplitude: 0.75 }], [{ pipe: 0, amplitude: 1 }]), 75)
     assert.ok(

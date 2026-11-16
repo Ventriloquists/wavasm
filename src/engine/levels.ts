@@ -1,4 +1,7 @@
-import type { Tone } from './signal.ts'
+import { vec2 } from 'math'
+import { mulberry32, random } from 'math/random'
+
+import { PIPES, spectrum, type Tone } from './signal.ts'
 
 export interface Level {
     code: string
@@ -77,3 +80,22 @@ export const LEVELS: Level[] = [
         ],
     },
 ]
+
+/**
+ * Seeded random target. Rejects targets with a near-cancelled part (audible but
+ * too faint to read) or fewer than two audible parts.
+ */
+export const randomLevel = (seed: number): Level => {
+    const state = mulberry32.create(seed)
+    const next = () => mulberry32.sample(state)
+    for (;;) {
+        const tones = Array.from({ length: random.int(next, 3, 5) }, () => ({
+            pipe: random.int(next, 0, PIPES.length - 1),
+            amplitude: random.int(next, 4, 16) / 20,
+        }))
+        const magnitudes = spectrum(tones).map((bin) => vec2.length(bin))
+        if (magnitudes.some((m) => m > 1e-6 && m < 0.15) || magnitudes.filter((m) => m > 1e-6).length < 2) continue
+        const code = (seed >>> 0).toString(16).padStart(8, '0').slice(-4).toUpperCase()
+        return { code: `RND-${code}`, name: `random.${code.toLowerCase()}`, brief: `${tones.length} slots. Generated target.`, tones }
+    }
+}

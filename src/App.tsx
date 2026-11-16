@@ -10,7 +10,7 @@ import type { Surface } from './engine/display.ts'
 import type { Side } from './engine/input.ts'
 import { LEVELS } from './engine/levels.ts'
 import { MATCH_THRESHOLD, PIPES, frequencyOf, similarity, spectrum } from './engine/signal.ts'
-import { degrees, game$, reset, select, undo, advance } from './state.ts'
+import { degrees, game$, reset, select, setMode, undo, advance } from './state.ts'
 
 const pad = (value: number, length = 2) => value.toString().padStart(length, '0')
 const hueStyle = (pipe: number) => ({ '--hue': PIPES[pipe]!.hue }) as CSSProperties
@@ -22,9 +22,65 @@ const Canvas = ({ controller, surface }: { controller: Controller; surface: Surf
     return <canvas ref={ref} className="surface" aria-hidden="true" />
 }
 
-const TopBar = ({ controller }: { controller: Controller }) => {
-    const level = useSelector(game$.level)
+const ModeSwitch = ({ controller }: { controller: Controller }) => {
+    const mode = useSelector(game$.mode)
+    return (
+        <div className="modes" role="group" aria-label="Mode">
+            {(['campaign', 'random'] as const).map((entry) => (
+                <Button
+                    key={entry}
+                    className={`mode ${mode === entry ? 'current' : ''}`}
+                    aria-pressed={mode === entry}
+                    onClick={() => {
+                        controller.stop()
+                        setMode(entry)
+                    }}
+                >
+                    {entry}
+                </Button>
+            ))}
+            <kbd>G</kbd>
+        </div>
+    )
+}
+
+const Progress = ({ controller }: { controller: Controller }) => {
+    const mode = useSelector(game$.mode)
+    const stage = useSelector(game$.stage)
     const solved = useSelector(() => game$.status.get() === 'solved')
+    const streak = useSelector(game$.solvedRandom)
+    if (mode === 'random') {
+        return (
+            <div className="sectors">
+                <span className="dim">locked {pad(streak)}</span>
+                <Button
+                    className="chip toggle"
+                    onClick={() => {
+                        controller.stop()
+                        advance()
+                    }}
+                >
+                    reroll <kbd>N</kbd>
+                </Button>
+            </div>
+        )
+    }
+    return (
+        <ol className="sectors" aria-label="Sectors">
+            {LEVELS.map((entry, index) => (
+                <li
+                    key={entry.code}
+                    className={index < stage || (index === stage && solved) ? 'done' : index === stage ? 'current' : ''}
+                    title={`${entry.code} ${entry.name}`}
+                >
+                    {pad(index + 1)}
+                </li>
+            ))}
+        </ol>
+    )
+}
+
+const TopBar = ({ controller }: { controller: Controller }) => {
     const sound = useSelector(game$.sound)
     const audio = useSelector(game$.audio)
     const assist = useSelector(game$.assist)
@@ -34,17 +90,8 @@ const TopBar = ({ controller }: { controller: Controller }) => {
                 <span className="logo">panned</span>
                 <span className="dim">{'// harmonic.assembler'}</span>
             </div>
-            <ol className="sectors" aria-label="Sectors">
-                {LEVELS.map((entry, index) => (
-                    <li
-                        key={entry.code}
-                        className={index < level || (index === level && solved) ? 'done' : index === level ? 'current' : ''}
-                        title={`${entry.code} ${entry.name}`}
-                    >
-                        {pad(index + 1)}
-                    </li>
-                ))}
-            </ol>
+            <ModeSwitch controller={controller} />
+            <Progress controller={controller} />
             <div className="chips">
                 <span className={`chip audio-${sound ? audio : 'off'}`}>
                     <i />
@@ -78,9 +125,20 @@ const TopBar = ({ controller }: { controller: Controller }) => {
     )
 }
 
+const NEXT = {
+    random: { note: 'resonance achieved', label: 'new random target' },
+    final: { note: 'all sectors synchronized', label: 'restart from SEC-01' },
+    sector: { note: 'resonance achieved', label: 'next sector' },
+}
+
 const Scope = ({ controller }: { controller: Controller }) => {
     const solved = useSelector(() => game$.status.get() === 'solved')
-    const final = useSelector(() => game$.level.get() === LEVELS.length - 1)
+    const next =
+        NEXT[
+            useSelector(() =>
+                game$.mode.get() === 'random' ? 'random' : game$.stage.get() === LEVELS.length - 1 ? 'final' : 'sector'
+            )
+        ]
     return (
         <section className="panel scope" aria-label="Oscilloscope: target versus your signal">
             <header className="panel-head">
@@ -108,7 +166,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
                 </div>
                 {solved && (
                     <div className="lock" role="status">
-                        <span className="dim">{final ? 'all sectors synchronized' : 'resonance achieved'}</span>
+                        <span className="dim">{next.note}</span>
                         <strong>SIGNAL LOCKED</strong>
                         <Button
                             className="action primary"
@@ -117,7 +175,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
                                 advance()
                             }}
                         >
-                            {final ? 'restart from SEC-01' : 'next sector'} <kbd>↵</kbd>
+                            {next.label} <kbd>↵</kbd>
                         </Button>
                     </div>
                 )}
@@ -135,14 +193,19 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
         return r > 1e-6 ? `${r.toFixed(2)} @ ${Math.round(((theta * 180) / Math.PI + 360) % 360)}°` : 'silent'
     })
     return (
-        <li className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'}`} style={hueStyle(pipe)}>
+        <li
+            className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'}`}
+            style={{ ...hueStyle(pipe), '--length': 1 - pipe * 0.08 } as CSSProperties}
+        >
             <Button className="lane-label" disabled={locked} aria-pressed={selected} onClick={() => select(pipe)}>
                 <span className="lane-name">{PIPES[pipe]!.name}</span>
                 <span className="lane-freq">{frequencyOf(pipe)} Hz</span>
                 <span className="lane-level">{charge === null ? level : `breath ${charge.toFixed(2)}`}</span>
-                <span className="lane-charge" style={{ '--charge': charge ?? 0 } as CSSProperties} />
             </Button>
-            <Canvas controller={controller} surface={{ kind: 'lane', pipe }} />
+            <div className="pipe">
+                <span className="lane-charge" style={{ '--charge': charge ?? 0 } as CSSProperties} />
+                <Canvas controller={controller} surface={{ kind: 'lane', pipe }} />
+            </div>
         </li>
     )
 }
@@ -163,12 +226,12 @@ const Lanes = ({ controller }: { controller: Controller }) => (
 )
 
 const Objective = ({ controller }: { controller: Controller }) => {
-    const level = useSelector(() => LEVELS[game$.level.get()]!)
+    const level = useSelector(game$.target)
     const sound = useSelector(game$.sound)
     const score = useSelector(() => {
         const state = game$.get()
         const mix = state.charging ? [...state.tones, { pipe: state.selected, amplitude: state.charge }] : state.tones
-        return similarity(mix, LEVELS[state.level]!.tones)
+        return similarity(mix, state.target.tones)
     })
     const solved = useSelector(() => game$.status.get() === 'solved')
     return (
@@ -210,7 +273,7 @@ const Objective = ({ controller }: { controller: Controller }) => {
 
 const Memory = ({ controller }: { controller: Controller }) => {
     const tones = useSelector(game$.tones)
-    const level = useSelector(() => LEVELS[game$.level.get()]!)
+    const level = useSelector(game$.target)
     const assist = useSelector(game$.assist)
     const charging = useSelector(game$.charging)
     return (
@@ -307,7 +370,7 @@ const InputBar = ({ controller }: { controller: Controller }) => {
     const charge = useSelector(game$.charge)
     const charging = useSelector(game$.charging)
     const solved = useSelector(() => game$.status.get() === 'solved')
-    const full = useSelector(() => game$.tones.get().length >= LEVELS[game$.level.get()]!.tones.length)
+    const full = useSelector(() => game$.tones.get().length >= game$.target.tones.get().length)
     const down = (event: PointerEvent<HTMLButtonElement>, side?: Side) => {
         event.preventDefault()
         event.currentTarget.setPointerCapture(event.pointerId)
@@ -407,9 +470,7 @@ const Manual = () => {
                             <kbd>6</kbd> jump directly.
                         </dd>
                         <dt>breathe</dt>
-                        <dd>
-                            Press both sides together. Amplitude rises to 1.00 over 2 s in 0.05 steps. Release either side to place.
-                        </dd>
+                        <dd>Press both sides together. Amplitude rises smoothly to 1.00 over 2 s. Release either side to place.</dd>
                         <dt>phase</dt>
                         <dd>
                             Slot n plays at n·90° (0°, 90°, 180°, 270°, repeating). Each part shows its phasor: breaths on the same
@@ -420,7 +481,8 @@ const Manual = () => {
                         <dt>keys</dt>
                         <dd>
                             <kbd>Z</kbd> pop · <kbd>R</kbd> clear · <kbd>Esc</kbd> abort breath · <kbd>T</kbd> play target ·{' '}
-                            <kbd>Y</kbd> play signal · <kbd>A</kbd> assist · <kbd>M</kbd> mute · <kbd>↵</kbd> next sector
+                            <kbd>Y</kbd> play signal · <kbd>A</kbd> assist · <kbd>M</kbd> mute · <kbd>↵</kbd> next target ·{' '}
+                            <kbd>G</kbd> campaign/random · <kbd>N</kbd> reroll random
                         </dd>
                     </dl>
                     <Dialog.Close className="action primary">$ start</Dialog.Close>

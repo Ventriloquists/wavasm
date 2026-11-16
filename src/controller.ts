@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react'
 import { AudioEngine } from './engine/audio.ts'
 import { Display, type Scene } from './engine/display.ts'
 import { TwoKeyInput, type Side } from './engine/input.ts'
-import { LEVELS } from './engine/levels.ts'
 import { spectrum, type Tone } from './engine/signal.ts'
 import {
     advance,
@@ -15,6 +14,7 @@ import {
     move,
     reset,
     select,
+    setMode,
     startCharge,
     undo,
 } from './state.ts'
@@ -29,7 +29,7 @@ const keySide: Record<string, Side | undefined> = {
 const sceneOf = (): Scene => {
     const state = game$.peek()
     return {
-        target: spectrum(LEVELS[state.level]!.tones),
+        target: spectrum(state.target.tones),
         mix: spectrum(currentMix()),
         selected: state.selected,
         assist: state.assist,
@@ -113,6 +113,17 @@ class Controller {
                 KeyM: () => game$.sound.set((v) => !v),
                 KeyT: () => this.listen(currentLevel().tones),
                 KeyY: () => this.listen(game$.tones.peek()),
+                KeyG: () => {
+                    this.stop()
+                    setMode(game$.mode.peek() === 'random' ? 'campaign' : 'random')
+                },
+                KeyN:
+                    game$.mode.peek() === 'random'
+                        ? () => {
+                              this.stop()
+                              advance()
+                          }
+                        : undefined,
                 Enter: solved
                     ? () => {
                           this.stop()

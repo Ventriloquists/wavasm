@@ -192,36 +192,37 @@ export class Display {
         trace(ctx, n, x, (i) => mix[i]!, color, 2)
     }
 
+    /** Vertical pipe: one fundamental cycle runs top to bottom; displacement is horizontal. */
     private drawLane(ctx: CanvasRenderingContext2D, w: number, h: number, pipe: number) {
         const { selected, assist } = this.scene
         const extent = this.laneExtent.value
         const mix = this.shownMix[pipe]!
         const target = this.shownTarget[pipe]!
-        const cy = h / 2
-        const r = h / 2 - 4
-        const n = clamp(Math.round(w / 2), 48, 700)
-        const x = (i: number) => (i / n) * w
-        const y = (v: number) => cy - (v / extent) * r
+        const cx = w / 2
+        const r = w / 2 - 4
+        const n = clamp(Math.round(h / 2), 48, 700)
+        const y = (i: number) => (i / n) * h
         const h0 = PIPES[pipe]!.harmonic
-        const wave = (bin: Vec2) => (i: number) => y(bin[0] * Math.sin(h0 * (i / n) * TAU) + bin[1] * Math.cos(h0 * (i / n) * TAU))
+        const wave = (bin: Vec2) => (i: number) =>
+            cx + ((bin[0] * Math.sin(h0 * (i / n) * TAU) + bin[1] * Math.cos(h0 * (i / n) * TAU)) / extent) * r
 
         const axis = new Path2D()
-        axis.moveTo(0, Math.round(cy) + 0.5)
-        axis.lineTo(w, Math.round(cy) + 0.5)
+        axis.moveTo(Math.round(cx) + 0.5, 0)
+        axis.lineTo(Math.round(cx) + 0.5, h)
         ctx.strokeStyle = selected === pipe ? hue(pipe, 0.35) : THEME.gridMajor
         ctx.lineWidth = 1
         ctx.stroke(axis)
 
         if (assist && vec2.squaredLength(target) > 1e-6) {
             ctx.setLineDash([5, 4])
-            trace(ctx, n, x, wave(target), hue(pipe, 0.5), 1.2)
+            trace(ctx, n, wave(target), y, hue(pipe, 0.5), 1.2)
             ctx.setLineDash([])
         }
         if (vec2.squaredLength(mix) > 1e-6) {
             ctx.globalAlpha = 0.2
-            trace(ctx, n, x, wave(mix), hue(pipe), 5)
+            trace(ctx, n, wave(mix), y, hue(pipe), 5)
             ctx.globalAlpha = 1
-            trace(ctx, n, x, wave(mix), hue(pipe, 1, 0.86), 1.6)
+            trace(ctx, n, wave(mix), y, hue(pipe, 1, 0.86), 1.6)
         }
     }
 }

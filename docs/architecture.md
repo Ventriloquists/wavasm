@@ -26,11 +26,18 @@ src/App.tsx   panels: scope, parts array, objective, phase memory, stdout, input
 110 Hz. A placed tone `a·sin(hθ + φ)` is the phasor `a∠φ` (a `math` `Vec2`);
 φ is a quarter cycle per sequence slot. Tones on the same part add as vectors,
 so repeated parts can rotate or cancel. Levels in
-[levels.ts](../src/engine/levels.ts) are authored placements and therefore
-attainable at 5% amplitude resolution; SEC-04 requires a 45° phasor reachable
-only by two breaths, SEC-06 contains a cancelling pair. Match is normalized
-spectral error, equivalent to normalized RMS error over one cycle; all slots
-filled and ≥ 95% locks the sector. Progress is session-local.
+[levels.ts](../src/engine/levels.ts) are authored placements; SEC-04 requires
+a 45° phasor reachable only by two breaths, SEC-06 contains a cancelling pair.
+Match is normalized spectral error, equivalent to normalized RMS error over
+one cycle; all slots filled and ≥ 90% locks the target. Progress is
+session-local.
+
+Random mode replaces the campaign target with `randomLevel(seed)`: 3–5 tones,
+seeded by `math/random` mulberry32, rejecting targets with fewer than two
+audible parts or a part cancelled to a barely audible residue. The store
+holds the active `Level` object, so authored and generated targets share every
+code path. Campaign progress is kept while in random mode; switching modes
+loads a fresh target.
 
 ## Interaction
 
@@ -39,16 +46,19 @@ moving → charging → latched. A 140 ms chord window prevents a two-key press
 from moving the selection; releasing a side commits once; both sides must be
 released before another gesture. Physical key identifiers prevent aliases on
 one side from releasing a chord. Blur, hidden tabs, the manual, and Escape
-discard unfinished charges. A two-second charge saturates at unity in 5%
-steps. Shortcuts: 1–6 select, Z pop, R clear, T/Y play target/signal,
-A assist, M mute, Enter advances a locked sector.
+discard unfinished charges. Charge rises continuously and saturates at unity
+after two seconds; breaths under 0.02 are discarded as accidental chords.
+Shortcuts: 1–6 select, Z pop, R clear, T/Y play target/signal, A assist,
+M mute, G campaign/random, N reroll random, Enter advances a locked target.
 
 ## Presentation
 
 The wave is the primary surface. The scope shows target (dashed), signal,
 the error area between them, and each part's component. The flute-parts
-panel replaces the instrument: one lane per part with its name, frequency,
-current amplitude/phase, and that part's component wave. Assist overlays the
+panel replaces the instrument: six vertical pipes left to right, shortening
+with harmonic like a panflute. Each shows its name, frequency, current
+amplitude/phase, and its component wave running down the pipe; a charging
+breath fills the pipe from the bottom. Assist overlays the
 target's per-part waves and reveals the authored sequence. Per-part hue is
 data in `PIPES` and drives canvas and CSS alike.
 
@@ -57,7 +67,8 @@ data in `PIPES` and drives canvas and CSS alike.
 [display.ts](../src/engine/display.ts) draws only on scene change or resize.
 Phasors and autoscale move on `math/time` springs; the rAF loop runs only
 until they rest, then stops. The input clock runs only while a control is
-held; charge values change at most 20 times per full charge.
+held; while charging, charge updates every frame, which drives the store,
+the affected React readouts, the display, and audio gain glides.
 
 [audio.ts](../src/engine/audio.ts) lazy-loads Tone on the first gesture,
 because importing Tone creates an AudioContext and a 50 ms worker clock. It
