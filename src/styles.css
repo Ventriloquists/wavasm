@@ -190,11 +190,12 @@ kbd {
     cursor: pointer;
 }
 
-.mode + .mode {
-    border-left: 0;
+.mode+.mode {
+    border-left-color: transparent;
 }
 
 .mode.current {
+    border-left: 1px solid var(--line);
     border-color: var(--signal);
     color: var(--signal);
     background: oklch(0.9 0.19 150 / 0.08);
@@ -264,18 +265,18 @@ kbd {
     margin: 0;
 }
 
-.chip > i {
+.chip>i {
     width: 6px;
     height: 6px;
     background: var(--dim);
 }
 
-.chip.audio-ready > i {
+.chip.audio-ready>i {
     background: var(--signal);
     box-shadow: 0 0 6px var(--signal);
 }
 
-.chip.audio-error > i {
+.chip.audio-error>i {
     background: var(--error);
 }
 
@@ -322,8 +323,7 @@ kbd {
 .workspace {
     display: grid;
     grid-template:
-        'scope side' minmax(0, 1fr)
-        'lanes side' auto
+        'scope side' minmax(0, 1fr) 'lanes side' auto
         / minmax(0, 1fr) clamp(300px, 25vw, 380px);
     gap: 6px;
     min-height: 0;
@@ -356,7 +356,7 @@ kbd {
     gap: 14px;
 }
 
-.legend > span::before {
+.legend>span::before {
     content: '';
     display: inline-block;
     width: 14px;
@@ -636,7 +636,7 @@ kbd {
     font-size: 10px;
 }
 
-.lane-shift > span {
+.lane-shift>span {
     white-space: nowrap;
 }
 
@@ -788,7 +788,7 @@ kbd {
     background: var(--text);
 }
 
-.match > span:last-child {
+.match>span:last-child {
     grid-column: 1 / -1;
     font-size: 10px;
 }
@@ -961,7 +961,7 @@ kbd {
     font-weight: 500;
 }
 
-.manual > p {
+.manual>p {
     margin: 0 16px;
     color: var(--dim);
 }
@@ -981,7 +981,7 @@ kbd {
     margin: 0;
 }
 
-.manual > .action {
+.manual>.action {
     display: flex;
     width: calc(100% - 32px);
     margin: 0 16px 16px;
