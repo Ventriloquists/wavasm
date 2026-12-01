@@ -565,8 +565,8 @@ const Manual = () => {
                         <dt>keys</dt>
                         <dd>
                             <kbd>Z</kbd> pop · <kbd>R</kbd> clear · <kbd>Esc</kbd> abort breath · <kbd>T</kbd> play target ·{' '}
-                            <kbd>Y</kbd> play signal · <kbd>A</kbd> assist · <kbd>M</kbd> mute · <kbd>↵</kbd> next target ·{' '}
-                            <kbd>G</kbd> campaign/random · <kbd>N</kbd> reroll random
+                            <kbd>Y</kbd> play signal · hold <kbd>Space</kbd> to sustain signal · <kbd>A</kbd> assist · <kbd>M</kbd>{' '}
+                            mute · <kbd>↵</kbd> next target · <kbd>G</kbd> campaign/random · <kbd>N</kbd> reroll random
                         </dd>
                     </dl>
                     <Dialog.Close className="action primary">$ start</Dialog.Close>

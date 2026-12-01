@@ -81,8 +81,12 @@ released before another gesture. Physical key identifiers prevent aliases on
 one side from releasing a chord. Blur, hidden tabs, the manual, and Escape
 discard unfinished charges. Charge rises continuously and saturates at unity
 after two seconds; breaths under 0.02 are discarded as accidental chords.
-Shortcuts: 1–7 select, Z pop, R clear, T/Y play target/signal, A assist,
+Shortcuts: 1–7 select, Z pop, R clear, T/Y play target/signal, hold Space to
+sustain the assembled signal, A assist,
 M mute, G campaign/random, N reroll random, Enter advances a locked target.
+Space playback ends on release, blur, a hidden tab, opening the manual, mute,
+Escape, or another playback/assembly action. Releasing before audio unlocks
+cancels the pending playback. Focused controls retain their normal Space action.
 
 ## Presentation
 
@@ -116,7 +120,11 @@ disposes that default and installs a context with zero look-ahead and a 1 s
 clock. Each part is a phase-locked quadrature pair (sin/cos oscillators)
 whose gains are the phasor's components, so any amplitude or phase change is
 a click-free gain glide. Charging adds band-passed pink noise at the selected
-part. The context is suspended whenever output is silent and resumed on
+part. Tones and breath noise share a final soft-knee waveshaper: output is
+unchanged up to amplitude 0.5, then smoothly saturates at ±0.75,
+reaching the ceiling at an input amplitude of 1.0 after the nominal output
+gain. This caps sample peaks without compressor attack overshoot; it does not
+guarantee an inter-sample true-peak ceiling. The context is suspended whenever output is silent and resumed on
 demand; nodes are disposed on unmount.
 
 Before claiming a performance improvement, record viewport/DPR, hardware,

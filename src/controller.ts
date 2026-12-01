@@ -51,8 +51,12 @@ class Controller {
         cancel: cancelCharge,
     })
     private frame = 0
+    private holding = false
+    private playback = 0
 
     press(id: string, side: Side) {
+        if (this.holding) this.stop()
+        this.playback++
         void this.unlock()
         this.input.down(id, side, performance.now())
         this.wake()
@@ -64,20 +68,24 @@ class Controller {
 
     /** Aborts any gesture and audio; placed tones are kept. */
     stop = () => {
+        this.holding = false
+        this.playback++
         this.input.cancel()
         this.audio.silence()
         cancelAnimationFrame(this.frame)
         this.frame = 0
     }
 
-    listen = (tones: Tone[]) => {
+    listen = (tones: Tone[], hold?: number | null) => {
         this.stop()
-        void this.play(tones)
+        this.holding = hold === null
+        void this.play(tones, hold)
     }
 
-    private async play(tones: Tone[]) {
+    private async play(tones: Tone[], hold?: number | null) {
+        const playback = this.playback
         await this.unlock()
-        this.audio.present(spectrum(tones))
+        if (playback === this.playback && game$.sound.peek()) this.audio.present(spectrum(tones), hold)
     }
 
     unlock() {
@@ -87,9 +95,19 @@ class Controller {
     mount() {
         this.audio = new AudioEngine((state) => game$.audio.set(state))
         const keydown = (event: KeyboardEvent) => {
-            if (game$.manual.peek() || event.metaKey || event.ctrlKey || event.altKey) return
+            if (event.defaultPrevented || game$.manual.peek() || event.metaKey || event.ctrlKey || event.altKey) return
             const element = event.target
             if (element instanceof HTMLElement && element.matches('input, textarea, select, [contenteditable="true"]')) return
+            if (event.code === 'Space') {
+                if (
+                    element instanceof HTMLElement &&
+                    (element.isContentEditable || element.closest('button, a[href], [role="button"], [role="switch"]'))
+                )
+                    return
+                event.preventDefault()
+                if (!event.repeat && !this.holding && game$.sound.peek()) this.listen(game$.tones.peek(), null)
+                return
+            }
             const side = keySide[event.code]
             if (side) {
                 event.preventDefault()
@@ -137,6 +155,10 @@ class Controller {
             action()
         }
         const keyup = (event: KeyboardEvent) => {
+            if (event.code === 'Space' && this.holding) {
+                event.preventDefault()
+                this.stop()
+            }
             if (Object.hasOwn(keySide, event.code)) this.release(event.code)
         }
         const visibility = () => {
@@ -149,6 +171,8 @@ class Controller {
             const state = game$.peek()
             this.display.update(sceneOf())
             if (!state.sound) {
+                this.holding = false
+                this.playback++
                 this.audio.silence()
             } else if (state.charging) {
                 this.audio.present(spectrum(currentMix()), null)

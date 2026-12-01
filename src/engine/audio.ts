@@ -111,7 +111,12 @@ export class AudioEngine {
     }
 
     private build(Tone: ToneModule): Graph {
-        const out = new Tone.Gain(OUTPUT).toDestination()
+        const limiter = new Tone.WaveShaper((value) => {
+            const amplitude = Math.abs(value) * 2
+            return Math.sign(value) * (amplitude <= 0.5 ? amplitude : 0.75 - Math.max(0, 1 - amplitude) ** 2)
+        }, 8193).toDestination()
+        // Fit the soft knee inside WaveShaper's [-1, 1] input domain without changing quiet-signal gain.
+        const out = new Tone.Gain(OUTPUT / 2).connect(limiter)
         const bus = new Tone.Gain(0).connect(out)
         const at = Tone.immediate() + 0.02
         const oscillators: InstanceType<ToneModule['Oscillator']>[] = []
@@ -137,7 +142,16 @@ export class AudioEngine {
             voices,
             breath: { noise, filter, gain },
             dispose: () => {
-                for (const node of [...oscillators, noise, filter, gain, bus, out, ...voices.flatMap((v) => [v.sin, v.cos])]) {
+                for (const node of [
+                    ...oscillators,
+                    noise,
+                    filter,
+                    gain,
+                    bus,
+                    out,
+                    limiter,
+                    ...voices.flatMap((v) => [v.sin, v.cos]),
+                ]) {
                     node.dispose()
                 }
                 void raw(Tone).suspend()
