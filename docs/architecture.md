@@ -22,17 +22,28 @@ src/App.tsx   panels: scope, parts array, objective, phase memory, stdout, input
 
 ## Signal model
 
-[signal.ts](../src/engine/signal.ts) models each flute part as harmonic h of
-110 Hz. A placed tone `a·sin(hθ + φ)` is the phasor `a∠φ` (a `math` `Vec2`);
+[signal.ts](../src/engine/signal.ts) models each of seven flute parts as
+harmonic h of 110 Hz. A placed tone `a·sin(hθ + φ)` is the phasor `a∠φ` (a `math` `Vec2`);
 φ is a quarter cycle per sequence slot. Tones on the same part add as vectors,
-so repeated parts can rotate or cancel. Levels in
-[levels.ts](../src/engine/levels.ts) are authored placements; SEC-04 requires
-a 45° phasor reachable only by two breaths, SEC-06 contains a cancelling pair.
-Match is normalized spectral error, equivalent to normalized RMS error over
-one cycle; all slots filled and ≥ 90% locks the target. Progress is
+so repeated parts can rotate or cancel. Match is normalized spectral error,
+equivalent to normalized RMS error over one cycle; all slots filled and ≥ 90%
+locks the target.
+
+## Campaign
+
+[levels.ts](../src/engine/levels.ts) authors 12 sectors × 3 layers in a
+compact `'ROOT:.60 BLOOM:.40'` notation, flattened into 36 `Level`s. A level
+carries `parts` (playable pipes: 3,3,4,4,5,5,6,6,7,7,7,7) and a cumulative
+target whose first `base` slots are stacked from the previous layer. Tones
+stack: advancing a layer carries the player's own locked tones, which pop and
+clear cannot remove; phases continue through the stack. Loading a layer
+without carried tones (mode switch) stacks the authored prefix instead.
+Invariant: cumulative target energy never decreases across layers, so a
+prefix that locked one layer can always lock the next. Progress is
 session-local.
 
-Random mode replaces the campaign target with `randomLevel(seed)`: 3–5 tones,
+Random mode replaces the campaign target with `randomLevel(seed)`: 3–5 tones
+over all seven parts,
 seeded by `math/random` mulberry32, rejecting targets with fewer than two
 audible parts or a part cancelled to a barely audible residue. The store
 holds the active `Level` object, so authored and generated targets share every
@@ -48,15 +59,16 @@ released before another gesture. Physical key identifiers prevent aliases on
 one side from releasing a chord. Blur, hidden tabs, the manual, and Escape
 discard unfinished charges. Charge rises continuously and saturates at unity
 after two seconds; breaths under 0.02 are discarded as accidental chords.
-Shortcuts: 1–6 select, Z pop, R clear, T/Y play target/signal, A assist,
+Shortcuts: 1–7 select, Z pop, R clear, T/Y play target/signal, A assist,
 M mute, G campaign/random, N reroll random, Enter advances a locked target.
 
 ## Presentation
 
 The wave is the primary surface. The scope shows target (dashed), signal,
 the error area between them, and each part's component. The flute-parts
-panel replaces the instrument: six vertical pipes left to right, shortening
-with harmonic like a panflute. Each shows its name, frequency, current
+panel replaces the instrument: seven vertical pipes left to right, shortening
+with harmonic like a panflute; pipes beyond the level's `parts` are drawn as
+narrow sealed slots without canvases. Each shows its name, frequency, current
 amplitude/phase, and its component wave running down the pipe; a charging
 breath fills the pipe from the bottom. Assist overlays the
 target's per-part waves and reveals the authored sequence. Per-part hue is

@@ -2,14 +2,21 @@ import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
 import { TwoKeyInput } from './input.ts'
-import { LEVELS } from './levels.ts'
-import { CHARGE_MS, MATCH_THRESHOLD, sample, similarity } from './signal.ts'
+import { CAMPAIGN } from './levels.ts'
+import { CHARGE_MS, MATCH_THRESHOLD, sample, similarity, spectrum } from './signal.ts'
 
-void test('targets are exactly reconstructable; silence and reordered phases do not match', () => {
-    for (const level of LEVELS) {
+const energy = (level: (typeof CAMPAIGN)[number]) => spectrum(level.tones).reduce((sum, [x, y]) => sum + x * x + y * y, 0)
+
+void test('targets are reconstructable with unlocked parts; order matters; stacked layers never lose energy', () => {
+    for (const [index, level] of CAMPAIGN.entries()) {
         assert.equal(similarity(level.tones, level.tones), 100)
         assert.equal(similarity([], level.tones), 0)
-        assert.ok(similarity(level.tones.toReversed(), level.tones) < MATCH_THRESHOLD)
+        assert.ok(similarity(level.tones.toReversed(), level.tones) < MATCH_THRESHOLD, level.code)
+        assert.ok(
+            level.tones.every((tone) => tone.pipe < level.parts),
+            level.code
+        )
+        if (level.base) assert.ok(energy(level) >= energy(CAMPAIGN[index - 1]!) - 1e-9, level.code)
     }
     assert.equal(similarity([{ pipe: 0, amplitude: 0.75 }], [{ pipe: 0, amplitude: 1 }]), 75)
     assert.ok(

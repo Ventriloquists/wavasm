@@ -1,7 +1,7 @@
 import { batch, observable } from '@legendapp/state'
 import { mulberry32 } from 'math/random'
 
-import { LEVELS, randomLevel, type Level } from './engine/levels.ts'
+import { CAMPAIGN, LAYERS, randomLevel, type Level } from './engine/levels.ts'
 import { MATCH_THRESHOLD, MIN_CHARGE, PIPES, phaseFor, similarity, type Tone } from './engine/signal.ts'
 
 export type LogKind = 'info' | 'ok' | 'warn' | 'err'
@@ -16,7 +16,7 @@ export type Mode = 'campaign' | 'random'
 
 interface GameState {
     mode: Mode
-    /** Campaign progress; kept while playing random targets. */
+    /** Index into `CAMPAIGN` (sector · LAYERS + layer); kept while playing random targets. */
     stage: number
     /** Active target, authored or generated. */
     target: Level
@@ -40,7 +40,7 @@ const entry = (text: string, kind: LogKind = 'info'): LogEntry => ({ id: sequenc
 export const game$ = observable<GameState>({
     mode: 'campaign',
     stage: 0,
-    target: LEVELS[0]!,
+    target: CAMPAIGN[0]!,
     solvedRandom: 0,
     selected: 0,
     tones: [],
@@ -51,7 +51,7 @@ export const game$ = observable<GameState>({
     audio: 'locked',
     assist: false,
     manual: false,
-    log: [entry('harmonic engine online'), entry(`${LEVELS[0]!.code} loaded :: ${LEVELS[0]!.name}`)],
+    log: [entry('harmonic engine online'), entry(`${CAMPAIGN[0]!.code} loaded :: ${CAMPAIGN[0]!.name}`)],
 })
 
 export const say = (text: string, kind: LogKind = 'info') => game$.log.set((log) => [...log.slice(-23), entry(text, kind)])
@@ -76,7 +76,7 @@ export const cancelCharge = () => {
 
 export const select = (pipe: number) => {
     if (game$.charging.peek() || game$.status.peek() === 'solved') return
-    game$.selected.set(Math.max(0, Math.min(PIPES.length - 1, pipe)))
+    game$.selected.set(Math.max(0, Math.min(currentLevel().parts - 1, pipe)))
 }
 
 export const move = (direction: number) => select(game$.selected.peek() + direction)
@@ -121,7 +121,7 @@ export const commitCharge = () => {
 }
 
 export const undo = () => {
-    if (game$.tones.peek().length === 0) return
+    if (game$.tones.peek().length <= currentLevel().base) return
     batch(() => {
         cancelCharge()
         game$.tones.set((tones) => tones.slice(0, -1))
@@ -130,22 +130,22 @@ export const undo = () => {
     })
 }
 
-const load = (target: Level) => {
+/** `carry` stacks the player's previous layer; otherwise stacked slots come from the target. */
+const load = (target: Level, carry?: Tone[]) => {
     batch(() => {
         cancelCharge()
         game$.target.set(target)
-        game$.selected.set(0)
-        game$.tones.set([])
+        if (!carry) game$.selected.set(0)
+        game$.tones.set(carry ?? target.tones.slice(0, target.base))
         game$.status.set('playing')
-        say(`${target.code} loaded :: ${target.name}`)
+        say(`${target.code} loaded :: ${target.name}${target.base ? ` :: ${target.base} stacked` : ''}`)
     })
 }
 
 export const reset = () => {
     batch(() => {
         cancelCharge()
-        game$.selected.set(0)
-        game$.tones.set([])
+        game$.tones.set((tones) => tones.slice(0, currentLevel().base))
         game$.status.set('playing')
         say('phase memory cleared')
     })
@@ -153,12 +153,15 @@ export const reset = () => {
 
 const generate = () => randomLevel(mulberry32.seed())
 
-/** Next campaign sector, or a fresh random target in random mode. */
+export const sectorOf = (stage: number) => Math.floor(stage / LAYERS)
+
+/** Next layer (stacking the locked signal), next sector, or a fresh random target. */
 export const advance = () => {
     if (game$.mode.peek() === 'random') return load(generate())
-    const stage = (game$.stage.peek() + 1) % LEVELS.length
+    const stage = (game$.stage.peek() + 1) % CAMPAIGN.length
+    const target = CAMPAIGN[stage]!
     game$.stage.set(stage)
-    load(LEVELS[stage]!)
+    load(target, target.base ? game$.tones.peek() : undefined)
 }
 
 export const setMode = (mode: Mode) => {
@@ -166,6 +169,6 @@ export const setMode = (mode: Mode) => {
     batch(() => {
         game$.mode.set(mode)
         say(`mode :: ${mode}`)
-        load(mode === 'random' ? generate() : LEVELS[game$.stage.peek()]!)
+        load(mode === 'random' ? generate() : CAMPAIGN[game$.stage.peek()]!)
     })
 }

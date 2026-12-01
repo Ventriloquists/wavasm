@@ -97,7 +97,7 @@ class Controller {
                 return
             }
             if (event.repeat) return
-            const digit = /^Digit([1-6])$/u.exec(event.code)?.[1]
+            const digit = /^Digit([1-7])$/u.exec(event.code)?.[1]
             const solved = game$.status.peek() === 'solved'
             const keymap: Record<string, (() => void) | undefined> = {
                 KeyZ: () => {

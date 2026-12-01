@@ -8,11 +8,12 @@ export interface Tone {
 /** Harmonic h of the fundamental. `hue` drives every per-channel visual. */
 export const PIPES = [
     { name: 'ROOT', harmonic: 1, hue: 150 },
-    { name: 'BLOOM', harmonic: 2, hue: 195 },
-    { name: 'DRIFT', harmonic: 3, hue: 255 },
-    { name: 'HALO', harmonic: 4, hue: 310 },
-    { name: 'PRISM', harmonic: 5, hue: 25 },
-    { name: 'SOL', harmonic: 6, hue: 75 },
+    { name: 'BLOOM', harmonic: 2, hue: 201 },
+    { name: 'DRIFT', harmonic: 3, hue: 253 },
+    { name: 'HALO', harmonic: 4, hue: 304 },
+    { name: 'PRISM', harmonic: 5, hue: 355 },
+    { name: 'SOL', harmonic: 6, hue: 46 },
+    { name: 'APEX', harmonic: 7, hue: 98 },
 ] as const
 
 export const FUNDAMENTAL = 110

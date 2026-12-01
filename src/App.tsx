@@ -8,9 +8,9 @@ import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
 import { useController, type Controller } from './controller.ts'
 import type { Surface } from './engine/display.ts'
 import type { Side } from './engine/input.ts'
-import { LEVELS } from './engine/levels.ts'
+import { CAMPAIGN, LAYERS, SECTORS } from './engine/levels.ts'
 import { MATCH_THRESHOLD, PIPES, frequencyOf, similarity, spectrum } from './engine/signal.ts'
-import { degrees, game$, reset, select, setMode, undo, advance } from './state.ts'
+import { degrees, game$, reset, sectorOf, select, setMode, undo, advance } from './state.ts'
 
 const pad = (value: number, length = 2) => value.toString().padStart(length, '0')
 const hueStyle = (pipe: number) => ({ '--hue': PIPES[pipe]!.hue }) as CSSProperties
@@ -65,17 +65,23 @@ const Progress = ({ controller }: { controller: Controller }) => {
             </div>
         )
     }
+    const cleared = stage + (solved ? 1 : 0)
     return (
         <ol className="sectors" aria-label="Sectors">
-            {LEVELS.map((entry, index) => (
-                <li
-                    key={entry.code}
-                    className={index < stage || (index === stage && solved) ? 'done' : index === stage ? 'current' : ''}
-                    title={`${entry.code} ${entry.name}`}
-                >
-                    {pad(index + 1)}
-                </li>
-            ))}
+            {SECTORS.map((entry, index) => {
+                const first = index * LAYERS
+                const state = cleared >= first + LAYERS ? 'done' : sectorOf(stage) === index ? 'current' : ''
+                return (
+                    <li key={entry.name} className={state} title={`SEC-${pad(index + 1)} ${entry.name} · ${entry.parts} parts`}>
+                        {pad(index + 1)}
+                        <span className="layers" aria-hidden="true">
+                            {Array.from({ length: LAYERS }, (_, layer) => (
+                                <i key={layer} className={first + layer < cleared ? 'on' : ''} />
+                            ))}
+                        </span>
+                    </li>
+                )
+            })}
         </ol>
     )
 }
@@ -128,7 +134,8 @@ const TopBar = ({ controller }: { controller: Controller }) => {
 const NEXT = {
     random: { note: 'resonance achieved', label: 'new random target' },
     final: { note: 'all sectors synchronized', label: 'restart from SEC-01' },
-    sector: { note: 'resonance achieved', label: 'next sector' },
+    sector: { note: 'sector synchronized', label: 'next sector' },
+    layer: { note: 'layer locked · your signal stacks', label: 'next layer' },
 }
 
 const Scope = ({ controller }: { controller: Controller }) => {
@@ -136,7 +143,13 @@ const Scope = ({ controller }: { controller: Controller }) => {
     const next =
         NEXT[
             useSelector(() =>
-                game$.mode.get() === 'random' ? 'random' : game$.stage.get() === LEVELS.length - 1 ? 'final' : 'sector'
+                game$.mode.get() === 'random'
+                    ? 'random'
+                    : game$.stage.get() === CAMPAIGN.length - 1
+                      ? 'final'
+                      : (game$.stage.get() + 1) % LAYERS
+                        ? 'layer'
+                        : 'sector'
             )
         ]
     return (
@@ -210,20 +223,32 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
     )
 }
 
-const Lanes = ({ controller }: { controller: Controller }) => (
-    <section className="panel lanes" aria-label="Flute parts">
-        <header className="panel-head">
-            <span>
-                <b>flute parts</b> <span className="dim">· one wave each</span>
-            </span>
-        </header>
-        <ol>
-            {PIPES.map((pipe, index) => (
-                <Lane key={pipe.name} controller={controller} pipe={index} />
-            ))}
-        </ol>
-    </section>
-)
+const Lanes = ({ controller }: { controller: Controller }) => {
+    const parts = useSelector(() => game$.target.parts.get())
+    return (
+        <section className="panel lanes" aria-label="Flute parts">
+            <header className="panel-head">
+                <span>
+                    <b>flute parts</b> <span className="dim">· one wave each</span>
+                </span>
+                <span className="dim">
+                    {parts}/{PIPES.length} online
+                </span>
+            </header>
+            <ol>
+                {PIPES.map((pipe, index) =>
+                    index < parts ? (
+                        <Lane key={pipe.name} controller={controller} pipe={index} />
+                    ) : (
+                        <li key={pipe.name} className="lane sealed" style={hueStyle(index)} title={`${pipe.name} · sealed`}>
+                            <span>H{pipe.harmonic}</span>
+                        </li>
+                    )
+                )}
+            </ol>
+        </section>
+    )
+}
 
 const Objective = ({ controller }: { controller: Controller }) => {
     const level = useSelector(game$.target)
@@ -240,7 +265,10 @@ const Objective = ({ controller }: { controller: Controller }) => {
                 <span>
                     <b>{level.code}</b> <span className="dim">objective</span>
                 </span>
-                <span className="dim">{level.tones.length} slots</span>
+                <span className="dim">
+                    {level.base > 0 && `${level.base} stacked · `}
+                    {level.tones.length} slots
+                </span>
             </header>
             <div className="objective-body">
                 <h1>{level.name}</h1>
@@ -294,7 +322,7 @@ const Memory = ({ controller }: { controller: Controller }) => {
                     return (
                         <li
                             key={`${level.code}:${index}`}
-                            className={`${tone ? 'filled' : ''} ${next ? 'next' : ''} ${next && charging ? 'charging' : ''}`}
+                            className={`${tone ? 'filled' : ''} ${index < level.base ? 'stacked' : ''} ${next ? 'next' : ''} ${next && charging ? 'charging' : ''}`}
                             style={tone ? hueStyle(tone.pipe) : undefined}
                         >
                             <span className="dim">[{index}]</span>
@@ -319,7 +347,7 @@ const Memory = ({ controller }: { controller: Controller }) => {
             <div className="row">
                 <Button
                     className="action"
-                    disabled={tones.length === 0}
+                    disabled={tones.length <= level.base}
                     onClick={() => {
                         controller.stop()
                         undo()
@@ -329,7 +357,7 @@ const Memory = ({ controller }: { controller: Controller }) => {
                 </Button>
                 <Button
                     className="action"
-                    disabled={tones.length === 0}
+                    disabled={tones.length <= level.base}
                     onClick={() => {
                         controller.stop()
                         reset()
@@ -428,7 +456,7 @@ const InputBar = ({ controller }: { controller: Controller }) => {
                     {charging
                         ? `breath ${Math.round(charge * 100)}% · release to place`
                         : solved
-                          ? 'locked · press ↵ for next sector'
+                          ? 'locked · press ↵ to continue'
                           : full
                             ? 'memory full · pop [Z] to refine'
                             : 'hold both shifts — or this bar — to breathe'}
@@ -460,14 +488,14 @@ const Manual = () => {
                     </header>
                     <Dialog.Title>Rebuild the target waveform.</Dialog.Title>
                     <Dialog.Description>
-                        Six flute parts play harmonics 1–6 of 110 Hz. Layer breaths until your signal (green) matches the target
-                        (dashed violet).
+                        Up to seven flute parts play harmonics 1–7 of 110 Hz. Layer breaths until your signal (green) matches the
+                        target (dashed violet).
                     </Dialog.Description>
                     <dl>
                         <dt>select</dt>
                         <dd>
                             Tap <kbd>L-SHIFT</kbd> / <kbd>R-SHIFT</kbd> (or arrows) to move between parts; hold to sweep. <kbd>1</kbd>–
-                            <kbd>6</kbd> jump directly.
+                            <kbd>7</kbd> jump directly.
                         </dd>
                         <dt>breathe</dt>
                         <dd>Press both sides together. Amplitude rises smoothly to 1.00 over 2 s. Release either side to place.</dd>
@@ -478,6 +506,11 @@ const Manual = () => {
                         </dd>
                         <dt>lock</dt>
                         <dd>Fill every slot at ≥ {MATCH_THRESHOLD}% spectral match.</dd>
+                        <dt>campaign</dt>
+                        <dd>
+                            {SECTORS.length} sectors of {LAYERS} layers. Layers stack: your locked signal carries into the next layer
+                            and stays fixed while you add to it. Later sectors unseal more parts, up to all {PIPES.length}.
+                        </dd>
                         <dt>keys</dt>
                         <dd>
                             <kbd>Z</kbd> pop · <kbd>R</kbd> clear · <kbd>Esc</kbd> abort breath · <kbd>T</kbd> play target ·{' '}
