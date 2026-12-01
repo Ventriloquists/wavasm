@@ -210,7 +210,7 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
         const live = game$.charging.get() && game$.selected.get() === pipe
         const mix = live ? [...tones, { pipe, amplitude: game$.charge.get() }] : tones
         const [r, theta] = polar.fromVec2(polar.create(), spectrum(mix)[pipe]!)
-        return r > 1e-6 ? phasor(r, Math.round(((theta * 180) / Math.PI + 360) % 360)) : null
+        return r > 1e-6 ? { amplitude: r.toFixed(2), phase: Math.round(((theta * 180) / Math.PI + 360) % 360) } : null
     })
     const shift = useSelector(() => {
         const slot = game$.tones.get().length
@@ -219,34 +219,53 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
             : null
     })
     return (
-        <li className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'}`} style={hueStyle(pipe)}>
-            <div className="pipe">
-                <span className="lane-charge" style={{ '--charge': charge ?? 0 } as CSSProperties} />
-                <Canvas controller={controller} surface={{ kind: 'lane', pipe }} />
-                <span className="lane-freq">{frequencyOf(pipe)} Hz</span>
-            </div>
-            <Button className="lane-label" disabled={locked} aria-pressed={selected} onClick={() => select(pipe)}>
+        <li
+            className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'} ${level ? 'sounding' : ''}`}
+            style={hueStyle(pipe)}
+        >
+            <Button
+                className="lane-control"
+                disabled={locked}
+                aria-label={`Select ${PIPES[pipe]!.name}, harmonic ${PIPES[pipe]!.harmonic}, ${frequencyOf(pipe)} Hz`}
+                aria-describedby={`part-${pipe}-level part-${pipe}-stack part-${pipe}-shift`}
+                aria-keyshortcuts={(pipe + 1).toString()}
+                aria-pressed={selected}
+                onClick={() => select(pipe)}
+            >
                 <span className="lane-head">
                     <span className="lane-name">{PIPES[pipe]!.name}</span>
-                    {shift !== null && (
-                        <span className="lane-shift" title="next breath">
-                            +{charge === null ? `φ ${shift}°` : phasor(charge, shift)}
-                        </span>
-                    )}
+                    <kbd aria-hidden="true">{pipe + 1}</kbd>
+                    <span className="lane-meta">
+                        <span>H{PIPES[pipe]!.harmonic}</span>
+                        <span>{frequencyOf(pipe)} Hz</span>
+                    </span>
                 </span>
-                <span className="lane-stack">
+                <span className="pipe">
+                    <span className="lane-charge" style={{ '--charge': charge ?? 0 } as CSSProperties} />
+                    <Canvas controller={controller} surface={{ kind: 'lane', pipe }} />
+                </span>
+                <span className="lane-level" id={`part-${pipe}-level`} title="Live sum of all breaths on this part">
+                    <span className="lane-amplitude">
+                        <span className="lane-sigma">Σ</span>
+                        {level?.amplitude ?? '0.00'}
+                    </span>
+                    <span className="lane-phase">{level ? `∠${level.phase}°` : 'silent'}</span>
+                </span>
+                <span className="lane-stack" id={`part-${pipe}-stack`}>
                     {stack.map(({ slot, amplitude }) => (
-                        <span key={slot}>{phasor(amplitude, degrees(slot))}</span>
+                        <span className="lane-tone" key={slot} title={`Slot ${slot + 1}`}>
+                            {phasor(amplitude, degrees(slot))}
+                        </span>
                     ))}
                 </span>
-                <span className="lane-level" title="sum">
-                    {level === null ? (
-                        'silent'
-                    ) : (
+                <span className="lane-shift" id={`part-${pipe}-shift`}>
+                    {shift !== null ? (
                         <>
-                            <span className="lane-sigma">Σ </span>
-                            {level}
+                            <span>{charge === null ? 'next' : 'breath'}</span>
+                            <span>{charge === null ? `φ ${shift}°` : phasor(charge, shift)}</span>
                         </>
+                    ) : (
+                        <span>{selected ? 'selected' : `${stack.length} ${stack.length === 1 ? 'breath' : 'breaths'}`}</span>
                     )}
                 </span>
             </Button>
@@ -273,6 +292,7 @@ const Lanes = ({ controller }: { controller: Controller }) => {
                     ) : (
                         <li key={pipe.name} className="lane sealed" style={hueStyle(index)} title={`${pipe.name} · sealed`}>
                             <span>H{pipe.harmonic}</span>
+                            <span className="sealed-label">sealed</span>
                         </li>
                     )
                 )}

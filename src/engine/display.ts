@@ -206,12 +206,7 @@ export class Display {
         const wave = (bin: Vec2) => (i: number) =>
             cy - ((bin[0] * Math.sin(h0 * (i / n) * TAU) + bin[1] * Math.cos(h0 * (i / n) * TAU)) / extent) * r
 
-        const axis = new Path2D()
-        axis.moveTo(0, Math.round(cy) + 0.5)
-        axis.lineTo(w, Math.round(cy) + 0.5)
-        ctx.strokeStyle = selected === pipe ? hue(pipe, 0.35) : THEME.gridMajor
-        ctx.lineWidth = 1
-        ctx.stroke(axis)
+        grid(ctx, w, h, 4, 4)
 
         if (assist && vec2.squaredLength(target) > 1e-6) {
             ctx.setLineDash([5, 4])
@@ -219,7 +214,15 @@ export class Display {
             ctx.setLineDash([])
         }
         if (vec2.squaredLength(mix) > 1e-6) {
-            ctx.globalAlpha = 0.2
+            const y = wave(mix)
+            ctx.beginPath()
+            ctx.moveTo(0, cy)
+            for (let i = 0; i <= n; i++) ctx.lineTo(x(i), y(i))
+            ctx.lineTo(w, cy)
+            ctx.closePath()
+            ctx.fillStyle = hue(pipe, selected === pipe ? 0.12 : 0.06)
+            ctx.fill()
+            ctx.globalAlpha = selected === pipe ? 0.2 : 0.1
             trace(ctx, n, x, wave(mix), hue(pipe), 5)
             ctx.globalAlpha = 1
             trace(ctx, n, x, wave(mix), hue(pipe, 1, 0.86), 1.6)

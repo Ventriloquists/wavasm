@@ -459,11 +459,11 @@ kbd {
     letter-spacing: 0.18em;
 }
 
-/* ---------- lanes: one curve above each note, left to right ---------- */
+/* ---------- harmonic channel strips ---------- */
 
 .lanes ol {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     margin: 0;
     padding: 8px;
     list-style: none;
@@ -471,133 +471,193 @@ kbd {
 
 .lane {
     --accent: oklch(0.8 0.16 var(--hue));
+    --lane-muted: #8293a1;
     flex: 1 1 0;
     display: grid;
-    grid-template: 'wave' 64px 'label' auto / minmax(0, 1fr);
     min-width: 0;
     container-type: inline-size;
 }
 
 .lane.sealed {
-    flex: 0 0 26px;
+    flex: 0 0 22px;
     container-type: normal;
     display: flex;
     align-items: center;
-    justify-content: center;
-    border: 1px dashed var(--line);
-    color: oklch(0.8 0.16 var(--hue) / 0.4);
-    font-size: 10px;
-    writing-mode: vertical-rl;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 10px 0;
+    border: 1px solid var(--line);
+    background: repeating-linear-gradient(0deg, transparent 0 5px, rgb(120 150 170 / 0.04) 5px 6px);
+    color: var(--dim);
+    font-size: 9px;
 }
 
-.lane-label {
-    grid-area: label;
+.sealed-label {
+    writing-mode: vertical-rl;
+    letter-spacing: 0.12em;
+}
+
+.lane-control {
     display: grid;
-    grid-template: 'head' auto 'stack' auto 'level' auto / minmax(0, 1fr);
-    align-content: start;
-    gap: 2px;
-    padding: 6px 8px;
+    grid-template: 'head' 48px 'wave' 64px 'level' auto 'stack' 1fr 'shift' auto / minmax(0, 1fr);
+    min-width: 0;
+    padding: 0;
     border: 1px solid var(--line);
-    border-top: 2px solid var(--line);
+    border-top: 2px solid var(--line-strong);
     background: transparent;
+    color: var(--lane-muted);
     text-align: left;
     cursor: pointer;
-    --line: 14px;
     font-size: 11px;
-    line-height: var(--line);
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
 }
 
-.lane.selected .lane-label {
+.lane-control:hover:not(:disabled) {
+    background: rgb(120 150 170 / 0.04);
+    border-color: var(--line-strong);
+}
+
+.lane.selected .lane-control {
+    border-color: oklch(0.8 0.16 var(--hue) / 0.35);
     border-top-color: var(--accent);
-    background: oklch(0.8 0.16 var(--hue) / 0.08);
+    background: oklch(0.8 0.16 var(--hue) / 0.055);
 }
 
-.lane-label:disabled {
+.lane-control:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.lane-control:disabled {
     cursor: default;
 }
 
 .lane-head {
     grid-area: head;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    gap: 4px;
+    padding: 6px 8px;
+}
+
+.lane-head kbd {
+    margin: 0;
+    min-width: 16px;
+    padding: 0 2px;
+    border-bottom-width: 1px;
+    color: var(--lane-muted);
+    font-size: 9px;
+}
+
+.lane.selected .lane-head kbd {
+    color: var(--accent);
+    border-color: oklch(0.8 0.16 var(--hue) / 0.4);
+}
+
+.lane-meta {
+    grid-column: 1 / -1;
     display: flex;
-    gap: 6px;
-    min-width: 0;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    column-gap: 4px;
+    font-size: 9px;
 }
 
 .lane-name {
     color: var(--accent);
-    letter-spacing: 0.1em;
+    font-weight: 600;
+    letter-spacing: 0.06em;
 }
 
-.lane-freq {
-    position: absolute;
-    top: 3px;
-    right: 5px;
-    color: var(--dim);
+.lane-level {
+    grid-area: level;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 6px;
+    padding: 8px 8px 6px;
+}
+
+.lane-amplitude {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    color: var(--text);
+    font-size: 20px;
+    line-height: 1.2;
+}
+
+.lane-sigma {
+    color: var(--lane-muted);
     font-size: 10px;
-    pointer-events: none;
+}
+
+.lane.sounding .lane-amplitude {
+    color: var(--accent);
+}
+
+.lane-phase {
+    white-space: nowrap;
+    font-size: 10px;
 }
 
 .lane-stack {
     grid-area: stack;
     display: flex;
     flex-wrap: wrap;
-    column-gap: 6px;
-    min-height: var(--line);
+    align-content: flex-start;
+    gap: 3px;
+    min-height: 28px;
+    padding: 0 8px 8px;
+    font-size: 10px;
 }
 
-/* Keep every stacked phasor readable as lanes narrow. */
-@container (width < 124px) {
-    .lane-head {
-        flex-wrap: wrap;
-        min-height: calc(2 * var(--line));
-    }
-}
-
-@container (width < 92px) {
-    .lane-label {
-        --line: 13px;
-        padding: 5px 4px;
-        font-size: 10px;
-    }
-
-    .lane-sigma {
-        display: none;
-    }
-}
-
-.lane-stack > span,
-.lane-level,
-.lane-shift {
-    overflow: hidden;
-    color: var(--dim);
-    white-space: nowrap;
-    text-overflow: ellipsis;
-}
-
-.lane-level {
-    grid-area: level;
-}
-
-.lane-shift {
-    color: var(--accent);
-}
-
-.lane.selected .lane-stack > span,
-.lane.selected .lane-level {
+.lane-tone {
+    padding: 1px 3px;
+    background: rgb(120 150 170 / 0.065);
+    border-left: 1px solid oklch(0.8 0.16 var(--hue) / 0.45);
     color: var(--text);
+    white-space: nowrap;
+}
+
+.lane-shift {
+    grid-area: shift;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: center;
+    justify-content: space-between;
+    gap: 0 4px;
+    min-height: 28px;
+    padding: 5px 8px;
+    border-top: 1px solid var(--line);
+    font-size: 10px;
+}
+
+.lane-shift > span {
+    white-space: nowrap;
+}
+
+.lane.selected .lane-shift {
+    border-top-color: oklch(0.8 0.16 var(--hue) / 0.2);
+    background: oklch(0.8 0.16 var(--hue) / 0.07);
+    color: var(--accent);
 }
 
 .pipe {
     grid-area: wave;
     position: relative;
     min-height: 0;
-    border: 1px solid var(--line);
-    border-bottom: 0;
+    margin: 0 8px;
+    border-block: 1px solid var(--line);
+    background: var(--bg);
     overflow: hidden;
 }
 
 .lane.selected .pipe {
-    border-color: oklch(0.8 0.16 var(--hue) / 0.45);
+    border-color: oklch(0.8 0.16 var(--hue) / 0.25);
 }
 
 .pipe .surface {
@@ -611,8 +671,35 @@ kbd {
     height: calc(var(--charge) * 100%);
     background: linear-gradient(to top, oklch(0.8 0.16 var(--hue) / 0.28), oklch(0.8 0.16 var(--hue) / 0.04));
     border-top: 1px solid var(--accent);
-    box-shadow: 0 -2px 10px oklch(0.8 0.16 var(--hue) / 0.4);
     opacity: min(1, calc(var(--charge) * 50));
+}
+
+@container (width < 130px) {
+    .lane-level {
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .lane-head,
+    .lane-level,
+    .lane-stack,
+    .lane-shift {
+        padding-left: 4px;
+        padding-right: 4px;
+    }
+
+    .pipe {
+        margin-inline: 4px;
+    }
+
+    .lane-amplitude {
+        font-size: 18px;
+        gap: 4px;
+    }
+
+    .lane-tone {
+        padding-inline: 1px;
+    }
 }
 
 /* ---------- side ---------- */
@@ -933,20 +1020,48 @@ kbd {
 
     .lane {
         flex: 0 0 auto;
-        min-height: 52px;
-        grid-template: 'label wave' minmax(0, 1fr) / 136px minmax(0, 1fr);
+    }
+
+    .lane-control {
+        grid-template:
+            'head wave level' 64px
+            'stack stack shift' auto
+            / 100px minmax(0, 1fr) 92px;
+    }
+
+    .lane-head {
+        align-self: center;
+    }
+
+    .lane-level {
+        flex-direction: column;
+        align-self: center;
+        gap: 2px;
     }
 
     .pipe {
-        border-bottom: 1px solid var(--line);
-        border-left: 0;
+        margin: 8px 0;
+    }
+
+    .lane-stack {
+        align-content: center;
+        padding: 5px 8px;
+        border-top: 1px solid var(--line);
+    }
+
+    .lane-shift {
+        justify-content: flex-start;
     }
 
     .lane.sealed {
-        flex-basis: 18px;
+        flex-basis: 22px;
+        flex-direction: row;
+        padding: 0 8px;
+    }
+
+    .sealed-label {
         writing-mode: horizontal-tb;
-        padding: 0;
-        align-items: center;
+        letter-spacing: 0;
     }
 
     .side {

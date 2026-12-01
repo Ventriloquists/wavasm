@@ -71,14 +71,17 @@ M mute, G campaign/random, N reroll random, Enter advances a locked target.
 
 The wave is the primary surface. The scope shows target (dashed), signal,
 the error area between them, and each part's component. The flute-parts
-panel is a short strip below the scope: seven parts left to right, each a
-one-cycle curve of its component wave (frequency in the corner) above its
-note label: name, then on the selected part the next slot's phase shift (or
-the charging breath); every tone stacked on that part as `a∠φ` in slot
-order, wrapping inline; and the live sum Σ including the charging breath.
-Container queries compact the label as lanes narrow so no value is clipped. Parts beyond the level's `parts` are drawn as
+panel is a bank of selectable channel strips below the scope. Each strip
+groups its name, keyboard shortcut, harmonic and frequency above a gridded
+one-cycle component wave. The live sum Σ (including the charging breath)
+separates amplitude from phase; individual breaths wrap below as `a∠φ` in
+slot order. The selected strip's footer previews the next phase or live breath.
+The entire strip selects the part, with a colored rail and keyboard focus outline.
+Container queries compact narrow strips without truncating values; on mobile,
+strips become horizontal rows. Parts beyond the level's `parts` are drawn as
 narrow sealed slots without canvases. A charging breath fills the curve from
-the bottom. Assist overlays the
+the bottom, while a faint area under each waveform shows its displacement.
+Assist overlays the
 target's per-part waves and reveals the authored sequence. Per-part hue is
 data in `PIPES` and drives canvas and CSS alike.
 
