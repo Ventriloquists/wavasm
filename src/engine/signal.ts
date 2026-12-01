@@ -16,7 +16,7 @@ export const PIPES = [
     { name: 'APEX', harmonic: 7, hue: 98 },
 ] as const
 
-export const FUNDAMENTAL = 110
+export const FUNDAMENTAL = 85
 export const frequencyOf = (pipe: number) => FUNDAMENTAL * PIPES[pipe]!.harmonic
 
 export const CHARGE_MS = 2000

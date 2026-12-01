@@ -94,7 +94,7 @@ const TopBar = ({ controller }: { controller: Controller }) => {
         <header className="topbar">
             <div className="brand">
                 <span className="logo">wavasm</span>
-                <span className="dim">{'// .assembler'}</span>
+                <span className="dim">{'// wave assembler'}</span>
             </div>
             <ModeSwitch controller={controller} />
             <Progress controller={controller} />
@@ -539,8 +539,8 @@ const Manual = () => {
                     </header>
                     <Dialog.Title>Rebuild the target waveform.</Dialog.Title>
                     <Dialog.Description>
-                        Up to seven flute parts play harmonics 1–7 of 110 Hz. Layer breaths until your signal (green) matches the
-                        target (dashed violet).
+                        Up to seven flute parts play harmonics 1–7 of 85 Hz. Layer breaths until your signal (green) matches the target
+                        (dashed violet).
                     </Dialog.Description>
                     <dl>
                         <dt>select</dt>
