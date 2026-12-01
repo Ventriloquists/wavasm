@@ -34,6 +34,12 @@ body {
     overflow: hidden;
 }
 
+/* Keep itch.io's static embed dimensions from constraining the live viewport. */
+#gameContainer {
+    width: 100% !important;
+    height: 100dvh !important;
+}
+
 button {
     font: inherit;
     color: inherit;

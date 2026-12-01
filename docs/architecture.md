@@ -21,6 +21,14 @@ or another hosting subdirectory. Systemcluster's setup action reads Node and
 pnpm versions from `package.json`; installs allow an unfrozen lockfile because
 this repository does not track lockfiles.
 
+For itch.io, upload `wavasm-web.zip`, mark it as playable in the browser, and
+select **Auto-detect size (Unity HTML only)**. [index.html](../index.html)
+uses the Unity-template `gameContainer` ID and inline pixel dimensions to
+advertise a 1280 × 720 embed. Keep those dimensions in the static HTML:
+itch.io scrapes the entry point rather than running the app.
+[styles.css](../src/styles.css) overrides them at runtime so the game still
+fills the actual viewport, including mobile and fullscreen.
+
 ## Stack
 
 React 19, Vite 8, Base UI, Legend State 3 beta, `tone@next` for audio, and
