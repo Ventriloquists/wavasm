@@ -39,8 +39,13 @@ stack: advancing a layer carries the player's own locked tones, which pop and
 clear cannot remove; phases continue through the stack. Loading a layer
 without carried tones (mode switch) stacks the authored prefix instead.
 Invariant: cumulative target energy never decreases across layers, so a
-prefix that locked one layer can always lock the next. Progress is
-session-local.
+prefix that locked one layer can always lock the next. Appending the authored
+suffix at the continuing slot phases leaves the absolute spectral error
+unchanged. Since match is `100 × (1 − error / √targetEnergy)`, the match cannot
+decrease. This holds for any locked prefix, including a 90% match after 90%
+matches in every earlier layer; it does not require perfect earlier breaths.
+Engine checks enforce the energy invariant and carry barely-passing signals
+through all three layers of every sector. Progress is session-local.
 
 Random mode replaces the campaign target with `randomLevel(seed)`: 3–5 tones
 over all seven parts,
@@ -66,11 +71,14 @@ M mute, G campaign/random, N reroll random, Enter advances a locked target.
 
 The wave is the primary surface. The scope shows target (dashed), signal,
 the error area between them, and each part's component. The flute-parts
-panel replaces the instrument: seven vertical pipes left to right, shortening
-with harmonic like a panflute; pipes beyond the level's `parts` are drawn as
-narrow sealed slots without canvases. Each shows its name, frequency, current
-amplitude/phase, and its component wave running down the pipe; a charging
-breath fills the pipe from the bottom. Assist overlays the
+panel is a short strip below the scope: seven parts left to right, each a
+one-cycle curve of its component wave (frequency in the corner) above its
+note label: name, then on the selected part the next slot's phase shift (or
+the charging breath); every tone stacked on that part as `a∠φ` in slot
+order, wrapping inline; and the live sum Σ including the charging breath.
+Container queries compact the label as lanes narrow so no value is clipped. Parts beyond the level's `parts` are drawn as
+narrow sealed slots without canvases. A charging breath fills the curve from
+the bottom. Assist overlays the
 target's per-part waves and reveals the authored sequence. Per-part hue is
 data in `PIPES` and drives canvas and CSS alike.
 

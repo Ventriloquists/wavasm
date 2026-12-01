@@ -3,7 +3,7 @@ import { mock, test } from 'node:test'
 
 import { TwoKeyInput } from './input.ts'
 import { CAMPAIGN } from './levels.ts'
-import { CHARGE_MS, MATCH_THRESHOLD, sample, similarity, spectrum } from './signal.ts'
+import { CHARGE_MS, MATCH_THRESHOLD, MIN_CHARGE, sample, similarity, spectrum, type Tone } from './signal.ts'
 
 const energy = (level: (typeof CAMPAIGN)[number]) => spectrum(level.tones).reduce((sum, [x, y]) => sum + x * x + y * y, 0)
 
@@ -13,7 +13,7 @@ void test('targets are reconstructable with unlocked parts; order matters; stack
         assert.equal(similarity([], level.tones), 0)
         assert.ok(similarity(level.tones.toReversed(), level.tones) < MATCH_THRESHOLD, level.code)
         assert.ok(
-            level.tones.every((tone) => tone.pipe < level.parts),
+            level.tones.every((tone) => tone.pipe < level.parts && tone.amplitude >= MIN_CHARGE && tone.amplitude <= 1),
             level.code
         )
         if (level.base) assert.ok(energy(level) >= energy(CAMPAIGN[index - 1]!) - 1e-9, level.code)
@@ -30,6 +30,32 @@ void test('targets are reconstructable with unlocked parts; order matters; stack
             ) - 0.3
         ) < 1e-6
     )
+})
+
+void test('every campaign layer remains solvable after minimum matches in all previous layers', () => {
+    let carried: Tone[] = []
+    for (const level of CAMPAIGN) {
+        if (!level.base) carried = []
+        assert.equal(carried.length, level.base, level.code)
+        const tones = [...carried, ...level.tones.slice(level.base).map((tone) => ({ ...tone }))]
+        assert.ok(similarity(tones, level.tones) >= MATCH_THRESHOLD, `${level.code}: authored continuation must lock`)
+
+        // Find a barely passing final breath without changing any inherited tones.
+        const last = tones.at(-1)!
+        let low = last.amplitude
+        let high = 1
+        last.amplitude = high
+        assert.ok(similarity(tones, level.tones) < MATCH_THRESHOLD, `${level.code}: bracket the lock boundary`)
+        for (let step = 0; step < 48; step++) {
+            last.amplitude = (low + high) / 2
+            if (similarity(tones, level.tones) >= MATCH_THRESHOLD) low = last.amplitude
+            else high = last.amplitude
+        }
+        last.amplitude = low
+        const score = similarity(tones, level.tones)
+        assert.ok(score >= MATCH_THRESHOLD && score < MATCH_THRESHOLD + 1e-9, `${level.code}: minimum match ${score}`)
+        carried = tones
+    }
 })
 
 void test('a chord preserves selection, saturates, and commits once without residual movement', () => {
