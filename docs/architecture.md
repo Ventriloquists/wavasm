@@ -1,4 +1,4 @@
-# Panned
+# Wavasm
 
 A two-key harmonic assembly puzzle presented as an abstract signal workstation.
 Run `pnpm install`, then `pnpm dev`. `pnpm build` type-checks and bundles;

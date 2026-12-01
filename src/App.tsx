@@ -10,7 +10,7 @@ import type { Surface } from './engine/display.ts'
 import type { Side } from './engine/input.ts'
 import { CAMPAIGN, LAYERS, SECTORS } from './engine/levels.ts'
 import { MATCH_THRESHOLD, PIPES, frequencyOf, similarity, spectrum } from './engine/signal.ts'
-import { degrees, game$, reset, sectorOf, select, setMode, undo, advance } from './state.ts'
+import { advance, degrees, game$, reset, sectorOf, select, setMode, undo } from './state.ts'
 
 const pad = (value: number, length = 2) => value.toString().padStart(length, '0')
 const hueStyle = (pipe: number) => ({ '--hue': PIPES[pipe]!.hue }) as CSSProperties
@@ -93,8 +93,8 @@ const TopBar = ({ controller }: { controller: Controller }) => {
     return (
         <header className="topbar">
             <div className="brand">
-                <span className="logo">panned</span>
-                <span className="dim">{'// harmonic.assembler'}</span>
+                <span className="logo">wavasm</span>
+                <span className="dim">{'// .assembler'}</span>
             </div>
             <ModeSwitch controller={controller} />
             <Progress controller={controller} />
@@ -260,7 +260,7 @@ const Lanes = ({ controller }: { controller: Controller }) => {
         <section className="panel lanes" aria-label="Flute parts">
             <header className="panel-head">
                 <span>
-                    <b>flute parts</b> <span className="dim">· one wave each</span>
+                    <b>flute parts</b> <span className="dim">· harmonic bank. order matters</span>
                 </span>
                 <span className="dim">
                     {parts}/{PIPES.length} online
@@ -505,13 +505,13 @@ const Manual = () => {
     const open = useSelector(game$.manual)
     return (
         <Dialog.Root open={open} onOpenChange={(value) => game$.manual.set(value)}>
-            <Dialog.Trigger className="chip toggle">man panned</Dialog.Trigger>
+            <Dialog.Trigger className="chip toggle">man wavasm</Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="backdrop" />
                 <Dialog.Popup className="manual">
                     <header className="panel-head">
                         <span>
-                            <b>PANNED(6)</b> <span className="dim">operator manual</span>
+                            <b>WAVASM(6)</b> <span className="dim">operator manual</span>
                         </span>
                         <Dialog.Close className="chip toggle" aria-label="Close manual">
                             q

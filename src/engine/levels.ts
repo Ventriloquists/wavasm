@@ -132,7 +132,7 @@ export const SECTORS = [
         ],
     },
     {
-        name: 'panned',
+        name: 'wavasm',
         parts: 7,
         layers: [
             ['APEX:.50 SOL:.50 ROOT:.80', 'Top, bottom, and between.'],
