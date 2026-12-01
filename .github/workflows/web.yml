@@ -1,0 +1,47 @@
+name: Publish Web
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: publish-web
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: write
+        steps:
+            - name: Check out source
+              uses: actions/checkout@v6
+
+            - name: Set up Node.js
+              uses: Systemcluster/actions@setup-node-v0
+              with:
+                  install: false
+                  cache: true
+
+            - name: Install dependencies
+              run: pnpm install --no-frozen-lockfile
+
+            - name: Test
+              run: pnpm test
+
+            - name: Build web
+              run: pnpm build --base=./
+
+            - name: Publish web branch
+              uses: Systemcluster/actions@release-branch-v0
+              with:
+                  branch: web
+                  directory: dist
+                  clean: "**/*"

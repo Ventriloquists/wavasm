@@ -4,6 +4,23 @@ A two-key harmonic assembly puzzle presented as an abstract signal workstation.
 Run `pnpm install`, then `pnpm dev`. `pnpm build` type-checks and bundles;
 `pnpm lint` checks source; `pnpm test` runs focused signal/input checks.
 
+## Publishing
+
+[Publish Web](../.github/workflows/web.yml) tests, builds, and publishes `dist`
+to the `web` branch on pushes to `main`, or manually from `main`. After the
+first publish creates the branch, set the repository's
+**Settings → Pages → Source** to **Deploy from a branch**, using `web` and
+`/ (root)`.
+[Publish Snapshot](../.github/workflows/snapshot.yml) runs on the same triggers
+and replaces the `snapshot` tag and prerelease with the current commit and a
+`wavasm-web.zip` asset. Extract the ZIP and serve its contents with a static
+HTTP server.
+
+Both use `pnpm build --base=./` so assets resolve under the Pages project path
+or another hosting subdirectory. Systemcluster's setup action reads Node and
+pnpm versions from `package.json`; installs allow an unfrozen lockfile because
+this repository does not track lockfiles.
+
 ## Stack
 
 React 19, Vite 8, Base UI, Legend State 3 beta, `tone@next` for audio, and

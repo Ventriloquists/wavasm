@@ -1,0 +1,54 @@
+name: Publish Snapshot
+
+on:
+    push:
+        branches:
+            - main
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: publish-snapshot
+    cancel-in-progress: false
+
+jobs:
+    publish:
+        if: github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        timeout-minutes: 15
+        permissions:
+            contents: write
+            pull-requests: read
+        steps:
+            - name: Check out source
+              uses: actions/checkout@v6
+
+            - name: Set up Node.js
+              uses: Systemcluster/actions@setup-node-v0
+              with:
+                  install: false
+                  cache: true
+
+            - name: Install dependencies
+              run: pnpm install --no-frozen-lockfile
+
+            - name: Test
+              run: pnpm test
+
+            - name: Build web
+              run: pnpm build --base=./
+
+            - name: Package snapshot
+              working-directory: dist
+              run: zip -r ../wavasm-web.zip .
+
+            - name: Publish snapshot
+              uses: Systemcluster/actions@release-github-v0
+              with:
+                  name: Snapshot
+                  tag: snapshot
+                  prerelease: true
+                  compare-first: true
+                  files: wavasm-web.zip
