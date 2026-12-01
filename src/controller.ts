@@ -7,6 +7,7 @@ import { spectrum, type Tone } from './engine/signal.ts'
 import {
     advance,
     cancelCharge,
+    chordIntent,
     commitCharge,
     currentLevel,
     currentMix,
@@ -17,7 +18,10 @@ import {
     setMode,
     startCharge,
     undo,
+    type Chord,
 } from './state.ts'
+
+const REWIND_MS = 400
 
 const keySide: Record<string, Side | undefined> = {
     ShiftLeft: 'left',
@@ -41,11 +45,20 @@ class Controller {
     readonly display = new Display()
     /** Recreated per mount so StrictMode remounts never reuse a disposed engine. */
     audio!: AudioEngine
+    private chord: Chord = 'breathe'
+    private popped = 0
     readonly input = new TwoKeyInput({
         move,
-        start: startCharge,
-        charge: (amplitude) => {
-            if (game$.charging.peek()) game$.charge.set(amplitude)
+        start: () => {
+            this.chord = chordIntent()
+            this.popped = 0
+            if (this.chord === 'advance') advance()
+            else if (this.chord === 'rewind') this.rewind(0)
+            else startCharge()
+        },
+        charge: (amplitude, held) => {
+            if (this.chord === 'rewind') this.rewind(held)
+            else if (this.chord === 'breathe' && game$.charging.peek()) game$.charge.set(amplitude)
         },
         commit: commitCharge,
         cancel: cancelCharge,
@@ -60,6 +73,11 @@ class Controller {
         void this.unlock()
         this.input.down(id, side, performance.now())
         this.wake()
+    }
+
+    /** Pops one tone on the chord, then another every `REWIND_MS` while held. */
+    private rewind(held: number) {
+        for (const due = 1 + Math.floor(held / REWIND_MS); this.popped < due; this.popped++) undo()
     }
 
     release(id: string) {

@@ -89,6 +89,10 @@ released before another gesture. Physical key identifiers prevent aliases on
 one side from releasing a chord. Blur, hidden tabs, the manual, and Escape
 discard unfinished charges. Charge rises continuously and saturates at unity
 after two seconds; breaths under 0.02 are discarded as accidental chords.
+The whole game is playable with the two sides alone: `chordIntent` makes a
+chord breathe, pop when phase memory is full (one more pop per 400 ms held,
+down to the stacked prefix), or advance a locked target. Keys below are
+optional shortcuts.
 Shortcuts: 1–7 select, Z pop, R clear, T/Y play target/signal, hold Space to
 sustain the assembled signal, A assist,
 M mute, G campaign/random, N reroll random, Enter advances a locked target.

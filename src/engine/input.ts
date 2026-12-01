@@ -6,7 +6,8 @@ type Gesture = 'idle' | 'moving' | 'charging' | 'latched'
 interface InputActions {
     move: (direction: number) => void
     start: () => void
-    charge: (amplitude: number) => void
+    /** `held` is the chord's duration in ms. */
+    charge: (amplitude: number, held: number) => void
     commit: () => void
     cancel: () => void
 }
@@ -63,7 +64,7 @@ export class TwoKeyInput {
 
     tick(now: number) {
         if (this.gesture === 'charging') {
-            this.actions.charge(chargeAt(now - this.startedAt))
+            this.actions.charge(chargeAt(now - this.startedAt), now - this.startedAt)
         } else if (this.gesture === 'moving' && now >= this.nextMove) {
             this.actions.move(this.held.values().next().value === 'left' ? -1 : 1)
             this.moved = true

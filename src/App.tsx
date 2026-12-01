@@ -188,7 +188,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
                                 advance()
                             }}
                         >
-                            {next.label} <kbd>↵</kbd>
+                            {next.label} <kbd>⇧⇧</kbd> <kbd>↵</kbd>
                         </Button>
                     </div>
                 )}
@@ -482,7 +482,6 @@ const InputBar = ({ controller }: { controller: Controller }) => {
             </Button>
             <Button
                 className={`charge ${charging ? 'active' : ''}`}
-                disabled={solved || full}
                 onPointerDown={(event) => down(event)}
                 onPointerUp={up}
                 onPointerCancel={controller.stop}
@@ -507,9 +506,9 @@ const InputBar = ({ controller }: { controller: Controller }) => {
                     {charging
                         ? `breath ${Math.round(charge * 100)}% · release to place`
                         : solved
-                          ? 'locked · press ↵ to continue'
+                          ? 'locked · both shifts or ↵ to continue'
                           : full
-                            ? 'memory full · pop [Z] to refine'
+                            ? 'memory full · both shifts to pop · hold to rewind'
                             : 'hold both shifts — or this bar — to breathe'}
                 </span>
             </Button>
@@ -556,7 +555,10 @@ const Manual = () => {
                             part add as vectors, so they can reinforce, rotate, or cancel.
                         </dd>
                         <dt>lock</dt>
-                        <dd>Fill every slot at ≥ {MATCH_THRESHOLD}% spectral match.</dd>
+                        <dd>
+                            Fill every slot at ≥ {MATCH_THRESHOLD}% spectral match. When memory is full, both sides pop the last
+                            breath; hold to keep rewinding. Once locked, both sides advance.
+                        </dd>
                         <dt>campaign</dt>
                         <dd>
                             {SECTORS.length} sectors of {LAYERS} layers. Layers stack: your locked signal carries into the next layer

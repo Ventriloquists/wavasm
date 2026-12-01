@@ -81,12 +81,17 @@ export const select = (pipe: number) => {
 
 export const move = (direction: number) => select(game$.selected.peek() + direction)
 
+export type Chord = 'breathe' | 'rewind' | 'advance'
+
+/** A two-key chord breathes, pops a full phase memory, or advances a locked target. */
+export const chordIntent = (): Chord => {
+    if (game$.status.peek() === 'solved') return 'advance'
+    return game$.tones.peek().length >= currentLevel().tones.length ? 'rewind' : 'breathe'
+}
+
 export const startCharge = () => {
     if (game$.status.peek() === 'solved') return
-    if (game$.tones.peek().length >= currentLevel().tones.length) {
-        say('phase memory full :: undo [Z] or clear [R]', 'warn')
-        return
-    }
+    if (game$.tones.peek().length >= currentLevel().tones.length) return
     batch(() => {
         game$.charge.set(0)
         game$.charging.set(true)
@@ -113,9 +118,9 @@ export const commitCharge = () => {
         if (score >= MATCH_THRESHOLD) {
             game$.status.set('solved')
             if (game$.mode.peek() === 'random') game$.solvedRandom.set((n) => n + 1)
-            say(`SIGNAL LOCKED :: match ${score.toFixed(1)}%`, 'ok')
+            say(`SIGNAL LOCKED :: match ${score.toFixed(1)}% :: chord or [Enter] to advance`, 'ok')
         } else {
-            say(`mismatch :: ${score.toFixed(1)}% < ${MATCH_THRESHOLD}% :: undo to refine`, 'err')
+            say(`mismatch :: ${score.toFixed(1)}% < ${MATCH_THRESHOLD}% :: chord to pop, hold to rewind`, 'err')
         }
     })
 }
