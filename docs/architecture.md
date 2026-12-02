@@ -98,7 +98,10 @@ loads a fresh target.
 moving → charging → latched. A 140 ms chord window prevents a two-key press
 from moving the selection; releasing a side commits once; both sides must be
 released before another gesture. Physical key identifiers prevent aliases on
-one side from releasing a chord. Blur, hidden tabs, the manual, and Escape
+one side from releasing a chord. Shift keydowns are accepted even when a
+platform marks the second Shift as a repeat; the gesture state machine
+deduplicates presses by physical key rather than the shared modifier.
+Blur, hidden tabs, the manual, and Escape
 discard unfinished charges. Charge rises continuously and saturates at unity
 after two seconds; breaths under 0.02 are discarded as accidental chords.
 The whole game is playable with the two sides alone: `chordIntent` makes a

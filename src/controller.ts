@@ -138,7 +138,8 @@ class Controller {
             const side = keySide[event.code]
             if (side) {
                 event.preventDefault()
-                if (!event.repeat) this.press(event.code, side)
+                // Some platforms flag the second Shift as a repeat; input deduplicates by physical key.
+                if (!event.repeat || event.code.startsWith('Shift')) this.press(event.code, side)
                 return
             }
             if (event.repeat) return
