@@ -113,15 +113,24 @@ class Controller {
     mount() {
         this.audio = new AudioEngine((state) => game$.audio.set(state))
         const keydown = (event: KeyboardEvent) => {
-            if (event.defaultPrevented || game$.manual.peek() || event.metaKey || event.ctrlKey || event.altKey) return
+            if (
+                event.defaultPrevented ||
+                game$.manual.peek() ||
+                game$.confirmingReset.peek() ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.altKey
+            )
+                return
             const element = event.target
             if (element instanceof HTMLElement && element.matches('input, textarea, select, [contenteditable="true"]')) return
+            if (
+                (event.code === 'Space' || event.code === 'Enter') &&
+                element instanceof HTMLElement &&
+                (element.isContentEditable || element.closest('button, a[href], [role="button"], [role="switch"]'))
+            )
+                return
             if (event.code === 'Space') {
-                if (
-                    element instanceof HTMLElement &&
-                    (element.isContentEditable || element.closest('button, a[href], [role="button"], [role="switch"]'))
-                )
-                    return
                 event.preventDefault()
                 if (!event.repeat && !this.holding && game$.sound.peek()) this.listen(game$.tones.peek(), null)
                 return

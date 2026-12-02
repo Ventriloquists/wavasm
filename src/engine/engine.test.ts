@@ -1,11 +1,45 @@
 import assert from 'node:assert/strict'
 import { mock, test } from 'node:test'
 
+import { decodeSave, type SavedGame } from '../persistence.ts'
+
 import { TwoKeyInput } from './input.ts'
-import { CAMPAIGN } from './levels.ts'
+import { CAMPAIGN, randomLevel } from './levels.ts'
 import { CHARGE_MS, MATCH_THRESHOLD, MIN_CHARGE, sample, similarity, spectrum, type Tone } from './signal.ts'
 
 const energy = (level: (typeof CAMPAIGN)[number]) => spectrum(level.tones).reduce((sum, [x, y]) => sum + x * x + y * y, 0)
+
+void test('saves preserve player stacks and random targets, but campaign targets remain authored', () => {
+    const saved: SavedGame = {
+        version: 1,
+        mode: 'campaign',
+        stage: 1,
+        target: CAMPAIGN[1]!,
+        solvedRandom: 4,
+        selected: 1,
+        tones: CAMPAIGN[0]!.tones.map((tone) => ({ ...tone, amplitude: tone.amplitude * 0.95 })),
+        sound: false,
+        assist: true,
+    }
+    const restored = decodeSave(JSON.stringify({ ...saved, target: null }))
+    assert.deepEqual(restored, saved)
+    assert.equal(restored.target, CAMPAIGN[1])
+    const random = { ...saved, mode: 'random', target: randomLevel(1234), tones: [] }
+    assert.deepEqual(decodeSave(JSON.stringify(random)), random)
+
+    for (const change of [
+        { version: 2 },
+        { stage: CAMPAIGN.length },
+        { selected: 7 },
+        { tones: [] },
+        { tones: [{ pipe: -1, amplitude: 0.5 }] },
+        { tones: saved.tones.map((tone) => ({ ...tone, amplitude: 2 })) },
+        { mode: 'random', target: null },
+    ]) {
+        assert.throws(() => decodeSave(JSON.stringify({ ...saved, ...change })))
+    }
+    assert.throws(() => decodeSave('{'))
+})
 
 void test('targets are reconstructable with unlocked parts; order matters; stacked layers never lose energy', () => {
     for (const [index, level] of CAMPAIGN.entries()) {

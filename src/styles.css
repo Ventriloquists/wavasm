@@ -145,10 +145,11 @@ kbd {
 
 .topbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 18px;
-    height: 38px;
-    padding: 0 10px;
+    min-height: 38px;
+    padding: 6px 10px;
     border: 1px solid var(--line);
     background: var(--panel);
 }
@@ -177,8 +178,34 @@ kbd {
     list-style: none;
 }
 
+.campaign-progress {
+    display: flex;
+    flex: 1 1 152px;
+    align-items: center;
+    gap: 8px;
+    min-width: 152px;
+}
+
+.campaign-sectors {
+    flex: 1;
+    min-width: 92px;
+    max-width: 380px;
+}
+
+.campaign-sectors li {
+    flex: 0 0 28px;
+    width: 28px;
+}
+
+.campaign-sectors .ellipsis {
+    justify-content: center;
+    align-self: stretch;
+    border-color: transparent;
+}
+
 .modes {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
 }
 
@@ -250,6 +277,7 @@ kbd {
 
 .chips {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     margin-left: auto;
@@ -991,6 +1019,14 @@ kbd {
     display: flex;
     width: calc(100% - 32px);
     margin: 0 16px 16px;
+}
+
+.reset-prompt {
+    width: min(440px, calc(100vw - 24px));
+}
+
+.reset-actions {
+    margin: 16px;
 }
 
 /* ---------- compact ---------- */

@@ -1,16 +1,17 @@
+import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { Button } from '@base-ui/react/button'
 import { Dialog } from '@base-ui/react/dialog'
 import { Switch } from '@base-ui/react/switch'
 import { useSelector } from '@legendapp/state/react'
 import { polar } from 'math'
-import { useEffect, useRef, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 
 import { useController, type Controller } from './controller.ts'
 import type { Surface } from './engine/display.ts'
 import type { Side } from './engine/input.ts'
 import { CAMPAIGN, LAYERS, SECTORS } from './engine/levels.ts'
 import { MATCH_THRESHOLD, PIPES, frequencyOf, similarity, spectrum } from './engine/signal.ts'
-import { advance, degrees, game$, reset, sectorOf, select, setMode, undo } from './state.ts'
+import { advance, degrees, game$, persistGame, reset, resetCampaign, sectorOf, select, setMode, undo } from './state.ts'
 
 const pad = (value: number, length = 2) => value.toString().padStart(length, '0')
 const hueStyle = (pipe: number) => ({ '--hue': PIPES[pipe]!.hue }) as CSSProperties
@@ -44,10 +45,117 @@ const ModeSwitch = ({ controller }: { controller: Controller }) => {
     )
 }
 
-const Progress = ({ controller }: { controller: Controller }) => {
-    const mode = useSelector(game$.mode)
+const CampaignReset = ({ controller }: { controller: Controller }) => {
+    const open = useSelector(game$.confirmingReset)
+    return (
+        <AlertDialog.Root
+            open={open}
+            onOpenChange={(value) => {
+                if (value) controller.stop()
+                game$.confirmingReset.set(value)
+            }}
+        >
+            <AlertDialog.Trigger className="chip toggle" aria-label="Reset campaign progress">
+                reset
+            </AlertDialog.Trigger>
+            <AlertDialog.Portal>
+                <AlertDialog.Backdrop className="backdrop" />
+                <AlertDialog.Popup className="manual reset-prompt">
+                    <header className="panel-head">
+                        <span>
+                            <b>campaign</b>.reset
+                        </span>
+                    </header>
+                    <AlertDialog.Title>Reset campaign progress?</AlertDialog.Title>
+                    <AlertDialog.Description>
+                        Return to sector 01 and clear your campaign signal. Settings and random progress will be kept.
+                    </AlertDialog.Description>
+                    <div className="row reset-actions">
+                        <AlertDialog.Close className="action">cancel</AlertDialog.Close>
+                        <AlertDialog.Close
+                            className="action primary"
+                            onClick={() => {
+                                controller.stop()
+                                resetCampaign()
+                            }}
+                        >
+                            reset campaign
+                        </AlertDialog.Close>
+                    </div>
+                </AlertDialog.Popup>
+            </AlertDialog.Portal>
+        </AlertDialog.Root>
+    )
+}
+
+const CampaignProgress = ({ controller }: { controller: Controller }) => {
     const stage = useSelector(game$.stage)
     const solved = useSelector(() => game$.status.get() === 'solved')
+    const ref = useRef<HTMLOListElement>(null)
+    const [capacity, setCapacity] = useState(3)
+    useLayoutEffect(() => {
+        const list = ref.current!
+        const measure = () => {
+            const cell = list.querySelector('li')!
+            const gap = Number(getComputedStyle(list).columnGap.replace('px', ''))
+            setCapacity(Math.max(3, Math.floor((list.clientWidth + gap) / (cell.getBoundingClientRect().width + gap))))
+        }
+        const observer = new ResizeObserver(measure)
+        observer.observe(list)
+        measure()
+        return () => observer.disconnect()
+    }, [])
+    const current = sectorOf(stage)
+    const cleared = stage + (solved ? 1 : 0)
+    let start = 0
+    let end: number = SECTORS.length
+    while (end - start + Number(start > 0) + Number(end < SECTORS.length) > capacity) {
+        if (current - start > end - 1 - current) start++
+        else end--
+    }
+    return (
+        <div className="campaign-progress">
+            <ol ref={ref} className="sectors campaign-sectors" aria-label="Sectors">
+                {start > 0 && (
+                    <li className="ellipsis" aria-label={`${start} earlier sectors hidden`}>
+                        …
+                    </li>
+                )}
+                {SECTORS.slice(start, end).map((entry, offset) => {
+                    const index = start + offset
+                    const first = index * LAYERS
+                    const state = cleared >= first + LAYERS ? 'done' : current === index ? 'current' : ''
+                    return (
+                        <li
+                            key={entry.name}
+                            className={state}
+                            aria-current={current === index ? 'step' : undefined}
+                            aria-label={`Sector ${index + 1}: ${entry.name}`}
+                            value={index + 1}
+                            title={`SEC-${pad(index + 1)} ${entry.name} · ${entry.parts} parts`}
+                        >
+                            {pad(index + 1)}
+                            <span className="layers" aria-hidden="true">
+                                {Array.from({ length: LAYERS }, (_, layer) => (
+                                    <i key={layer} className={first + layer < cleared ? 'on' : ''} />
+                                ))}
+                            </span>
+                        </li>
+                    )
+                })}
+                {end < SECTORS.length && (
+                    <li className="ellipsis" aria-label={`${SECTORS.length - end} later sectors hidden`}>
+                        …
+                    </li>
+                )}
+            </ol>
+            <CampaignReset controller={controller} />
+        </div>
+    )
+}
+
+const Progress = ({ controller }: { controller: Controller }) => {
+    const mode = useSelector(game$.mode)
     const streak = useSelector(game$.solvedRandom)
     if (mode === 'random') {
         return (
@@ -65,25 +173,7 @@ const Progress = ({ controller }: { controller: Controller }) => {
             </div>
         )
     }
-    const cleared = stage + (solved ? 1 : 0)
-    return (
-        <ol className="sectors" aria-label="Sectors">
-            {SECTORS.map((entry, index) => {
-                const first = index * LAYERS
-                const state = cleared >= first + LAYERS ? 'done' : sectorOf(stage) === index ? 'current' : ''
-                return (
-                    <li key={entry.name} className={state} title={`SEC-${pad(index + 1)} ${entry.name} · ${entry.parts} parts`}>
-                        {pad(index + 1)}
-                        <span className="layers" aria-hidden="true">
-                            {Array.from({ length: LAYERS }, (_, layer) => (
-                                <i key={layer} className={first + layer < cleared ? 'on' : ''} />
-                            ))}
-                        </span>
-                    </li>
-                )
-            })}
-        </ol>
-    )
+    return <CampaignProgress controller={controller} />
 }
 
 const TopBar = ({ controller }: { controller: Controller }) => {
@@ -562,7 +652,8 @@ const Manual = () => {
                         <dt>campaign</dt>
                         <dd>
                             {SECTORS.length} sectors of {LAYERS} layers. Layers stack: your locked signal carries into the next layer
-                            and stays fixed while you add to it. Later sectors unseal more parts, up to all {PIPES.length}.
+                            and stays fixed while you add to it. Later sectors unseal more parts, up to all {PIPES.length}. Progress
+                            and settings save in this browser. Reset beside the sector list clears only campaign progress.
                         </dd>
                         <dt>keys</dt>
                         <dd>
@@ -580,6 +671,7 @@ const Manual = () => {
 
 export default function App() {
     const controller = useController()
+    useEffect(persistGame, [])
     return (
         <div className="screen">
             <TopBar controller={controller} />

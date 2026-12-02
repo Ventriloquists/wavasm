@@ -70,7 +70,19 @@ unchanged. Since match is `100 × (1 − error / √targetEnergy)`, the match ca
 decrease. This holds for any locked prefix, including a 90% match after 90%
 matches in every earlier layer; it does not require perfect earlier breaths.
 Engine checks enforce the energy invariant and carry barely-passing signals
-through all three layers of every sector. Progress is session-local.
+through all three layers of every sector.
+
+Progress and settings are saved to the versioned `wavasm.save` localStorage
+entry. Reload restores the active target, placed tones (including the player's
+stacked prefix), selection, campaign stage, random lock count, mode, sound, and
+assist. Charging, playback, dialogs, and logs remain transient. Saves are
+validated before restoring; storage failures are reported in stdout and the
+browser console. Only durable state changes write storage, not charging frames.
+Reset beside the campaign list opens a manual-styled in-app confirmation,
+pausing game controls until it closes, before clearing campaign progress;
+settings and the random lock count are retained. The sector list uses a
+ResizeObserver to fit a contiguous window around the current sector, with
+ellipsis markers for hidden sectors.
 
 Random mode replaces the campaign target with `randomLevel(seed)`: 3–5 tones
 over all seven parts,
@@ -98,7 +110,8 @@ sustain the assembled signal, A assist,
 M mute, G campaign/random, N reroll random, Enter advances a locked target.
 Space playback ends on release, blur, a hidden tab, opening the manual, mute,
 Escape, or another playback/assembly action. Releasing before audio unlocks
-cancels the pending playback. Focused controls retain their normal Space action.
+cancels the pending playback. Focused controls retain their normal Space and
+Enter actions, including keyboard activation of the campaign reset prompt.
 
 ## Presentation
 

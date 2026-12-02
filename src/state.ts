@@ -1,8 +1,10 @@
-import { batch, observable } from '@legendapp/state'
+/* eslint n/no-unsupported-features/node-builtins: ["error", { "ignores": ["localStorage"] }] -- Browser Web Storage, not Node's experimental implementation. */
+import { batch, observable, observe } from '@legendapp/state'
 import { mulberry32 } from 'math/random'
 
 import { CAMPAIGN, LAYERS, randomLevel, type Level } from './engine/levels.ts'
 import { MATCH_THRESHOLD, MIN_CHARGE, PIPES, phaseFor, similarity, type Tone } from './engine/signal.ts'
+import { SAVE_KEY, decodeSave, type SavedGame } from './persistence.ts'
 
 export type LogKind = 'info' | 'ok' | 'warn' | 'err'
 export interface LogEntry {
@@ -30,6 +32,7 @@ interface GameState {
     audio: 'locked' | 'ready' | 'error'
     assist: boolean
     manual: boolean
+    confirmingReset: boolean
     log: LogEntry[]
 }
 
@@ -51,10 +54,62 @@ export const game$ = observable<GameState>({
     audio: 'locked',
     assist: false,
     manual: false,
+    confirmingReset: false,
     log: [entry('harmonic engine online'), entry(`${CAMPAIGN[0]!.code} loaded :: ${CAMPAIGN[0]!.name}`)],
 })
 
 export const say = (text: string, kind: LogKind = 'info') => game$.log.set((log) => [...log.slice(-23), entry(text, kind)])
+
+const restore = () => {
+    try {
+        const source = globalThis.localStorage.getItem(SAVE_KEY)
+        if (!source) return
+        const { version: _, ...saved } = decodeSave(source)
+        game$.assign({
+            ...saved,
+            status:
+                saved.tones.length === saved.target.tones.length && similarity(saved.tones, saved.target.tones) >= MATCH_THRESHOLD
+                    ? 'solved'
+                    : 'playing',
+        })
+        say(`save restored :: ${saved.target.code}`)
+    } catch (error) {
+        console.warn('Could not restore wavasm save', error)
+        say('save unavailable or invalid :: starting fresh', 'warn')
+    }
+}
+
+restore()
+
+export const persistGame = () => {
+    let failed = false
+    return observe(
+        (): SavedGame => ({
+            version: 1,
+            mode: game$.mode.get(),
+            stage: game$.stage.get(),
+            target: game$.target.get(),
+            solvedRandom: game$.solvedRandom.get(),
+            selected: game$.selected.get(),
+            tones: game$.tones.get(),
+            sound: game$.sound.get(),
+            assist: game$.assist.get(),
+        }),
+        ({ value }) => {
+            try {
+                globalThis.localStorage.setItem(SAVE_KEY, JSON.stringify(value))
+                if (failed) say('saving resumed', 'ok')
+                failed = false
+            } catch (error) {
+                if (!failed) {
+                    console.warn('Could not persist wavasm save', error)
+                    say('saving unavailable :: progress will be lost on reload', 'warn')
+                }
+                failed = true
+            }
+        }
+    )
+}
 
 export const currentLevel = () => game$.target.peek()
 export const currentMix = (): Tone[] => {
@@ -165,8 +220,18 @@ export const advance = () => {
     if (game$.mode.peek() === 'random') return load(generate())
     const stage = (game$.stage.peek() + 1) % CAMPAIGN.length
     const target = CAMPAIGN[stage]!
-    game$.stage.set(stage)
-    load(target, target.base ? game$.tones.peek() : undefined)
+    batch(() => {
+        game$.stage.set(stage)
+        load(target, target.base ? game$.tones.peek() : undefined)
+    })
+}
+
+export const resetCampaign = () => {
+    batch(() => {
+        game$.stage.set(0)
+        if (game$.mode.peek() === 'campaign') load(CAMPAIGN[0]!)
+        say('campaign progress reset', 'warn')
+    })
 }
 
 export const setMode = (mode: Mode) => {
