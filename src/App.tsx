@@ -614,55 +614,75 @@ const Manual = () => {
     const open = useSelector(game$.manual)
     return (
         <Dialog.Root open={open} onOpenChange={(value) => game$.manual.set(value)}>
-            <Dialog.Trigger className="chip toggle">man wavasm</Dialog.Trigger>
+            <Dialog.Trigger className="chip toggle">how to play</Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="backdrop" />
-                <Dialog.Popup className="manual">
+                <Dialog.Popup className="manual tutorial">
                     <header className="panel-head">
                         <span>
-                            <b>WAVASM(6)</b> <span className="dim">operator manual</span>
+                            <b>WAVASM(6)</b> <span className="dim">how to play</span>
                         </span>
-                        <Dialog.Close className="chip toggle" aria-label="Close manual">
-                            q
+                        <Dialog.Close className="chip toggle" aria-label="Close tutorial">
+                            close
                         </Dialog.Close>
                     </header>
-                    <Dialog.Title>Rebuild the target waveform.</Dialog.Title>
-                    <Dialog.Description>
-                        Up to seven flute parts play harmonics 1–7 of 85 Hz. Layer breaths until your signal (green) matches the target
-                        (dashed violet).
-                    </Dialog.Description>
-                    <dl>
-                        <dt>select</dt>
-                        <dd>
-                            Tap <kbd>L-SHIFT</kbd> / <kbd>R-SHIFT</kbd> (or arrows) to move between parts; hold to sweep. <kbd>1</kbd>–
-                            <kbd>7</kbd> jump directly.
-                        </dd>
-                        <dt>breathe</dt>
-                        <dd>Press both sides together. Amplitude rises smoothly to 1.00 over 2 s. Release either side to place.</dd>
-                        <dt>phase</dt>
-                        <dd>
-                            Slot n plays at n·90° (0°, 90°, 180°, 270°, repeating). Each part shows its phasor: breaths on the same
-                            part add as vectors, so they can reinforce, rotate, or cancel.
-                        </dd>
-                        <dt>lock</dt>
-                        <dd>
-                            Fill every slot at ≥ {MATCH_THRESHOLD}% spectral match. When memory is full, both sides pop the last
-                            breath; hold to keep rewinding. Once locked, both sides advance.
-                        </dd>
-                        <dt>campaign</dt>
-                        <dd>
-                            {SECTORS.length} sectors of {LAYERS} layers. Layers stack: your locked signal carries into the next layer
-                            and stays fixed while you add to it. Later sectors unseal more parts, up to all {PIPES.length}. Progress
-                            and settings save in this browser. Reset beside the sector list clears only campaign progress.
-                        </dd>
-                        <dt>keys</dt>
-                        <dd>
-                            <kbd>Z</kbd> pop · <kbd>R</kbd> clear · <kbd>Esc</kbd> abort breath · <kbd>T</kbd> play target ·{' '}
-                            <kbd>Y</kbd> play signal · hold <kbd>Space</kbd> to sustain signal · <kbd>A</kbd> assist · <kbd>M</kbd>{' '}
-                            mute · <kbd>↵</kbd> next target · <kbd>G</kbd> campaign/random · <kbd>N</kbd> reroll random
-                        </dd>
-                    </dl>
-                    <Dialog.Close className="action primary">$ start</Dialog.Close>
+                    {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling of the instructions. */}
+                    <div className="manual-content" tabIndex={0} role="region" aria-label="How to play instructions">
+                        <Dialog.Title>Build a sound to match the target.</Dialog.Title>
+                        <Dialog.Description>
+                            This is a sound puzzle. Add notes until your green wave follows the dashed violet wave. No music knowledge
+                            needed: start with a short note and watch what changes.
+                        </Dialog.Description>
+                        <dl>
+                            <dt>1. choose</dt>
+                            <dd>
+                                Click or tap a part below the wave to choose its sound. On a keyboard, tap the left or right{' '}
+                                <kbd>Shift</kbd> key (or <kbd>←</kbd> / <kbd>→</kbd>) to move between parts.
+                            </dd>
+                            <dt>2. add</dt>
+                            <dd>
+                                Hold the wide bar at the bottom, or press and hold both <kbd>Shift</kbd> keys together. This builds a
+                                note, called a breath. Hold longer for a stronger note, up to 2 seconds. Release the bar or either key
+                                to add it. Let go of both keys before adding another.
+                            </dd>
+                            <dt>3. match</dt>
+                            <dd>
+                                Each breath fills one slot in “phase memory.” Fill all the slots and reach at least {MATCH_THRESHOLD}%
+                                match to solve the puzzle (“locked”). Then tap the bottom bar or press both <kbd>Shift</kbd> keys to
+                                continue.
+                            </dd>
+                            <dt>try again</dt>
+                            <dd>
+                                Not a match yet? Press <kbd>Z</kbd> to undo your last breath, or <kbd>R</kbd> to clear the breaths you
+                                can change. When all slots are full, the bottom bar or both <kbd>Shift</kbd> keys undo instead of
+                                adding; keep holding to undo more. Try a different part or a shorter or longer hold.
+                            </dd>
+                            <dt>get a hint</dt>
+                            <dd>
+                                Turn on assist (or press <kbd>A</kbd>) to see the target for each part and the sequence of breaths to
+                                aim for. Press <kbd>T</kbd> to hear the target and <kbd>Y</kbd> to hear your version.
+                            </dd>
+                            <dt>why order matters</dt>
+                            <dd>
+                                Each slot shifts its note along the wave. This is called phase. Adding the same part again can make it
+                                stronger or cancel some of it out, so the order of your breaths matters too.
+                            </dd>
+                            <dt>campaign</dt>
+                            <dd>
+                                Play through {SECTORS.length} groups of puzzles (“sectors”), each with {LAYERS} layers. Each new layer
+                                keeps your solved notes fixed while you add more. Later sectors unlock more sounds, up to{' '}
+                                {PIPES.length} parts. Progress and settings save in this browser. Reset beside the sector list clears
+                                campaign progress, not your settings.
+                            </dd>
+                            <dt>more keys</dt>
+                            <dd>
+                                <kbd>1</kbd>–<kbd>7</kbd> choose a part · <kbd>Esc</kbd> cancel a breath · hold <kbd>Space</kbd> to
+                                keep hearing your sound · <kbd>M</kbd> mute/unmute · <kbd>Enter</kbd> continue after solving ·{' '}
+                                <kbd>G</kbd> switch campaign/random puzzles · <kbd>N</kbd> new random puzzle
+                            </dd>
+                        </dl>
+                    </div>
+                    <Dialog.Close className="action primary">Let's play</Dialog.Close>
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>

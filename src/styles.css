@@ -995,7 +995,8 @@ kbd {
     font-weight: 500;
 }
 
-.manual>p {
+.manual>p,
+.manual-content>p {
     margin: 0 16px;
     color: var(--dim);
 }
@@ -1019,6 +1020,22 @@ kbd {
     display: flex;
     width: calc(100% - 32px);
     margin: 0 16px 16px;
+}
+
+.tutorial {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    overflow: hidden;
+}
+
+.manual-content {
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+}
+
+.tutorial>.action {
+    margin-top: 16px;
 }
 
 .reset-prompt {

@@ -53,7 +53,7 @@ export const game$ = observable<GameState>({
     sound: true,
     audio: 'locked',
     assist: false,
-    manual: false,
+    manual: true,
     confirmingReset: false,
     log: [entry('harmonic engine online'), entry(`${CAMPAIGN[0]!.code} loaded :: ${CAMPAIGN[0]!.name}`)],
 })
