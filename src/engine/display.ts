@@ -208,7 +208,7 @@ export class Display {
 
         grid(ctx, w, h, 4, 4)
 
-        if (assist && vec2.squaredLength(target) > 1e-6) {
+        if (assist) {
             ctx.setLineDash([5, 4])
             trace(ctx, n, x, wave(target), hue(pipe, 0.5), 1.2)
             ctx.setLineDash([])

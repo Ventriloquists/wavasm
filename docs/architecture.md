@@ -115,7 +115,8 @@ strips become horizontal rows. Parts beyond the level's `parts` are drawn as
 narrow sealed slots without canvases. A charging breath fills the curve from
 the bottom, while a faint area under each waveform shows its displacement.
 Assist overlays the
-target's per-part waves and reveals the authored sequence. Per-part hue is
+target's per-part waves, including a flat line for silent or cancelled parts,
+and reveals the authored sequence. Per-part hue is
 data in `PIPES` and drives canvas and CSS alike.
 
 ## Resource lifetimes
