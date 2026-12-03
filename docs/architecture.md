@@ -78,8 +78,10 @@ stacked prefix), selection, campaign stage, random lock count, mode, sound, and
 assist. Charging, playback, dialogs, and logs remain transient. Saves are
 validated before restoring; storage failures are reported in stdout and the
 browser console. Only durable state changes write storage, not charging frames.
-The “how to play” tutorial opens on every page load, including when restoring
-a save. Closing it resumes the saved puzzle; it can be reopened from the top bar.
+The “how to play” tutorial opens on load only when no valid save exists; a
+restored save starts directly in the saved puzzle. It can be reopened from the
+top bar. Advanced instructions below the core steps start collapsed behind a
+“show more” rule (`hidden="until-found"`, so in-page search still finds them).
 In short windows, its instructions scroll between a fixed header and start button.
 Reset beside the campaign list opens a manual-styled in-app confirmation,
 pausing game controls until it closes, before clearing campaign progress;

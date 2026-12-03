@@ -1085,6 +1085,7 @@ kbd {
     grid-template-columns: 80px 1fr;
     gap: 10px 14px;
     margin: 16px;
+    margin-top: 24px;
 }
 
 .manual dt {
@@ -1099,6 +1100,99 @@ kbd {
     display: flex;
     width: calc(100% - 32px);
     margin: 0 16px 16px;
+}
+
+.more-trigger {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: calc(100% - 32px);
+    margin: 2px 16px 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--signal);
+    cursor: pointer;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+}
+
+.more-trigger::before,
+.more-trigger::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--signal));
+    opacity: 0.35;
+    transition: opacity 120ms;
+}
+
+.more-trigger::after {
+    background: linear-gradient(90deg, var(--signal), transparent);
+}
+
+.more-trigger>span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 12px;
+    border: 1px solid oklch(0.9 0.19 150 / 0.35);
+    background: oklch(0.9 0.19 150 / 0.06);
+    transition:
+        border-color 120ms,
+        background 120ms;
+}
+
+.more-trigger i {
+    font-style: normal;
+    transition: transform 160ms;
+}
+
+.more-trigger:hover::before,
+.more-trigger:hover::after,
+.more-trigger:focus-visible::before,
+.more-trigger:focus-visible::after {
+    opacity: 0.8;
+}
+
+.more-trigger:hover>span,
+.more-trigger:focus-visible>span {
+    border-color: var(--signal);
+    background: oklch(0.9 0.19 150 / 0.14);
+}
+
+.more-trigger[data-panel-open] i {
+    transform: rotate(180deg);
+}
+
+.more-trigger[data-panel-open] .more-closed,
+.more-trigger:not([data-panel-open]) .more-open {
+    display: none;
+}
+
+.more-panel {
+    height: var(--collapsible-panel-height);
+    overflow: hidden;
+    opacity: 0.7;
+    transition: height 180ms ease-out;
+}
+
+.more-panel[data-starting-style],
+.more-panel[data-ending-style] {
+    height: 0;
+}
+
+.more-panel dl {
+    margin-top: 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .more-trigger i,
+    .more-panel {
+        transition: none;
+    }
 }
 
 .tutorial {

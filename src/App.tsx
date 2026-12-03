@@ -1,5 +1,6 @@
 import { AlertDialog } from '@base-ui/react/alert-dialog'
 import { Button } from '@base-ui/react/button'
+import { Collapsible } from '@base-ui/react/collapsible'
 import { Dialog } from '@base-ui/react/dialog'
 import { Switch } from '@base-ui/react/switch'
 import { useSelector } from '@legendapp/state/react'
@@ -705,36 +706,50 @@ const Manual = ({ controller }: { controller: Controller }) => {
                                 match to solve the puzzle (“locked”). Then tap the bottom bar or press both <kbd>Shift</kbd> keys to
                                 continue.
                             </dd>
-                            <dt>try again</dt>
-                            <dd>
-                                Not a match yet? Press <kbd>Z</kbd> to undo your last note, or <kbd>R</kbd> to clear the notes you can
-                                change. When all slots are full, the bottom bar, <kbd>Enter</kbd>, or both <kbd>Shift</kbd> keys undo
-                                instead of adding; keep holding to undo more. Try a different part or a shorter or longer hold.
-                            </dd>
-                            <dt>get a hint</dt>
-                            <dd>
-                                Turn on assist (or press <kbd>A</kbd>) to see the target for each part and the sequence of notes to aim
-                                for. Press <kbd>T</kbd> to hear the target and <kbd>Y</kbd> to hear your version.
-                            </dd>
-                            <dt>why order matters</dt>
-                            <dd>
-                                Each slot shifts its note along the wave. This is called phase. Adding the same part again can make it
-                                stronger or cancel some of it out, so the order of your notes matters too.
-                            </dd>
-                            <dt>campaign</dt>
-                            <dd>
-                                Play through {SECTORS.length} groups of puzzles (“sectors”), each with {LAYERS} layers. Each new layer
-                                keeps your solved notes fixed while you add more. Later sectors unlock more sounds, up to{' '}
-                                {PIPES.length} parts. Progress and settings save in this browser. Reset beside the sector list clears
-                                campaign progress, not your settings.
-                            </dd>
-                            <dt>more keys</dt>
-                            <dd>
-                                <kbd>1</kbd>–<kbd>7</kbd> choose a part · <kbd>Esc</kbd> cancel a note · hold <kbd>Space</kbd> to keep
-                                hearing your sound · <kbd>M</kbd> mute/unmute · hold <kbd>Enter</kbd> to raise amplitude; tap to
-                                continue after solving · <kbd>G</kbd> switch campaign/random puzzles · <kbd>N</kbd> new random puzzle
-                            </dd>
                         </dl>
+                        <Collapsible.Root className="more">
+                            <Collapsible.Trigger className="more-trigger">
+                                <span>
+                                    <i aria-hidden="true">▾</i> show <span className="more-closed">more</span>
+                                    <span className="more-open">less</span>
+                                </span>
+                            </Collapsible.Trigger>
+                            <Collapsible.Panel className="more-panel" hiddenUntilFound>
+                                <dl>
+                                    <dt>try again</dt>
+                                    <dd>
+                                        Not a match yet? Press <kbd>Z</kbd> to undo your last note, or <kbd>R</kbd> to clear the notes
+                                        you can change. When all slots are full, the bottom bar, <kbd>Enter</kbd>, or both{' '}
+                                        <kbd>Shift</kbd> keys undo instead of adding; keep holding to undo more. Try a different part
+                                        or a shorter or longer hold.
+                                    </dd>
+                                    <dt>get a hint</dt>
+                                    <dd>
+                                        Turn on assist (or press <kbd>A</kbd>) to see the target for each part and the sequence of
+                                        notes to aim for. Press <kbd>T</kbd> to hear the target and <kbd>Y</kbd> to hear your version.
+                                    </dd>
+                                    <dt>why order matters</dt>
+                                    <dd>
+                                        Each slot shifts its note along the wave. This is called phase. Adding the same part again can
+                                        make it stronger or cancel some of it out, so the order of your notes matters too.
+                                    </dd>
+                                    <dt>campaign</dt>
+                                    <dd>
+                                        Play through {SECTORS.length} groups of puzzles (“sectors”), each with {LAYERS} layers. Each
+                                        new layer keeps your solved notes fixed while you add more. Later sectors unlock more sounds,
+                                        up to {PIPES.length} parts. Progress and settings save in this browser. Reset beside the sector
+                                        list clears campaign progress, not your settings.
+                                    </dd>
+                                    <dt>more keys</dt>
+                                    <dd>
+                                        <kbd>1</kbd>–<kbd>7</kbd> choose a part · <kbd>Esc</kbd> cancel a note · hold <kbd>Space</kbd>{' '}
+                                        to keep hearing your sound · <kbd>M</kbd> mute/unmute · hold <kbd>Enter</kbd> to raise
+                                        amplitude; tap to continue after solving · <kbd>G</kbd> switch campaign/random puzzles ·{' '}
+                                        <kbd>N</kbd> new random puzzle
+                                    </dd>
+                                </dl>
+                            </Collapsible.Panel>
+                        </Collapsible.Root>
                     </div>
                     <Dialog.Close className="action primary">Let's play</Dialog.Close>
                 </Dialog.Popup>

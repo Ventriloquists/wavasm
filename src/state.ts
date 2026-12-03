@@ -67,6 +67,7 @@ const restore = () => {
         const { version: _, ...saved } = decodeSave(source)
         game$.assign({
             ...saved,
+            manual: false,
             status:
                 saved.tones.length === saved.target.tones.length && similarity(saved.tones, saved.target.tones) >= MATCH_THRESHOLD
                     ? 'solved'
