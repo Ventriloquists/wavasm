@@ -34,7 +34,10 @@ const sceneOf = (): Scene => {
     const state = game$.peek()
     return {
         target: spectrum(state.target.tones),
+        laneTarget: spectrum(state.target.tones, undefined, state.target.base),
         mix: spectrum(currentMix()),
+        tones: state.tones,
+        live: state.charging ? { pipe: state.selected, amplitude: state.charge } : null,
         selected: state.selected,
         assist: state.assist,
         solved: state.status === 'solved',
@@ -48,7 +51,10 @@ class Controller {
     private chord: Chord = 'breathe'
     private popped = 0
     readonly input = new TwoKeyInput({
-        move,
+        move: (direction) => {
+            move(direction)
+            this.focusPart()
+        },
         start: () => {
             this.chord = chordIntent()
             this.popped = 0
@@ -66,6 +72,15 @@ class Controller {
     private frame = 0
     private holding = false
     private playback = 0
+
+    focusPart = () => {
+        const part = document.querySelector<HTMLButtonElement>(`[data-part="${CSS.escape(String(game$.selected.peek()))}"]`)
+        if (part) {
+            part.dataset.gameFocus = ''
+            part.focus({ preventScroll: true })
+        }
+        return part
+    }
 
     press(id: string, side: Side) {
         if (this.holding) this.stop()
@@ -124,15 +139,26 @@ class Controller {
                 return
             const element = event.target
             if (element instanceof HTMLElement && element.matches('input, textarea, select, [contenteditable="true"]')) return
+            const part = element instanceof HTMLElement ? element.closest<HTMLElement>('[data-part]') : null
             if (
                 (event.code === 'Space' || event.code === 'Enter') &&
                 element instanceof HTMLElement &&
-                (element.isContentEditable || element.closest('button, a[href], [role="button"], [role="switch"]'))
+                (element.isContentEditable ||
+                    (element.closest('button, a[href], [role="button"], [role="switch"]') && !(part && event.code === 'Enter')))
             )
                 return
             if (event.code === 'Space') {
                 event.preventDefault()
                 if (!event.repeat && !this.holding && game$.sound.peek()) this.listen(game$.tones.peek(), null)
+                return
+            }
+            if (event.code === 'Enter') {
+                event.preventDefault()
+                if (!event.repeat) {
+                    if (part) select(Number(part.dataset.part))
+                    this.press('enter-left', 'left')
+                    this.press('enter-right', 'right')
+                }
                 return
             }
             const side = keySide[event.code]
@@ -144,7 +170,6 @@ class Controller {
             }
             if (event.repeat) return
             const digit = /^Digit([1-7])$/u.exec(event.code)?.[1]
-            const solved = game$.status.peek() === 'solved'
             const keymap: Record<string, (() => void) | undefined> = {
                 KeyZ: () => {
                     this.stop()
@@ -170,19 +195,22 @@ class Controller {
                               advance()
                           }
                         : undefined,
-                Enter: solved
-                    ? () => {
-                          this.stop()
-                          advance()
-                      }
-                    : undefined,
             }
-            const action = digit ? () => select(Number(digit) - 1) : keymap[event.code]
+            const action = digit
+                ? () => {
+                      select(Number(digit) - 1)
+                      this.focusPart()
+                  }
+                : keymap[event.code]
             if (!action) return
             event.preventDefault()
             action()
         }
         const keyup = (event: KeyboardEvent) => {
+            if (event.code === 'Enter') {
+                this.release('enter-left')
+                this.release('enter-right')
+            }
             if (event.code === 'Space' && this.holding) {
                 event.preventDefault()
                 this.stop()

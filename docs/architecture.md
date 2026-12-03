@@ -42,7 +42,7 @@ are unused since the 3D instrument was replaced.
 src/engine/   framework-free engine: signal, levels, input, audio, display
 src/state.ts  Legend State store and game transitions
 src/controller.ts  binds input, audio, and display to the store
-src/App.tsx   panels: scope, parts array, objective, phase memory, stdout, input bar
+src/App.tsx   panels: scope with locked-parts footer, parts array, objective, stdout, input bar
 ```
 
 ## Signal model
@@ -108,34 +108,54 @@ Blur, hidden tabs, the manual, and Escape
 discard unfinished charges. Charge rises continuously and saturates at unity
 after two seconds; breaths under 0.02 are discarded as accidental chords.
 The whole game is playable with the two sides alone: `chordIntent` makes a
-chord breathe, pop when phase memory is full (one more pop per 400 ms held,
+chord raise amplitude, pop when the parts bar is full (one more pop per 400 ms held,
 down to the stacked prefix), or advance a locked target. Keys below are
 optional shortcuts.
 Shortcuts: 1–7 select, Z pop, R clear, T/Y play target/signal, hold Space to
 sustain the assembled signal, A assist,
-M mute, G campaign/random, N reroll random, Enter advances a locked target.
+M mute, G campaign/random, N reroll random. Hold Enter to raise amplitude and
+release to lock in a note; it uses the same chord state machine, including
+pop/rewind when full and advancing a locked target.
 Space playback ends on release, blur, a hidden tab, opening the manual, mute,
 Escape, or another playback/assembly action. Releasing before audio unlocks
 cancels the pending playback. Focused controls retain their normal Space and
 Enter actions, including keyboard activation of the campaign reset prompt.
+Closing the tutorial and selecting a flute with the mouse, Shift/arrows, or
+number shortcuts returns focus to that flute. Enter on a flute raises its
+amplitude (or pops/advances as above); other controls retain normal activation.
+Gameplay selection uses the colored rail without an extra focus outline;
+Tab navigation still shows a keyboard focus outline.
 
 ## Presentation
 
 The wave is the primary surface. The scope shows target (dashed), signal,
-the error area between them, and each part's component. The flute-parts
+the error area between them, and each part's component. Its formula expands
+the amplitude-weighted sine sum into the actual notes in slot order, including
+a muted live term while raising amplitude. A horizontal locked-parts bar
+at the bottom of the scope, separated from its plot by a subtle divider,
+previews each note as a wave and full
+`a·sin(hθ + φ)` formula, then briefly highlights its slot and flute strip on
+release (respecting reduced motion). This headerless strip retains
+stacked-prefix markers and assist hints, and scrolls horizontally when slots
+do not fit. Pop and clear sit in the flute-parts header. The flute-parts
 panel is a bank of selectable channel strips below the scope. Each strip
-groups its name, keyboard shortcut, harmonic and frequency above a gridded
-one-cycle component wave. The live sum Σ (including the charging breath)
-separates amplitude from phase; individual breaths wrap below as `a∠φ` in
-slot order. The selected strip's footer previews the next phase or live breath.
+groups its name, keyboard shortcut, harmonic and sine formula above a gridded
+one-cycle component wave. Each placed note remains as a faint background wave,
+even when notes cancel; only the currently charging note is drawn brightly.
+The bank header displays
+the current slot's phase. The live sum Σ (including the charging note)
+separates amplitude from phase in the numeric readout. Individual note values
+are shown in the locked-parts formulas rather than pills below each flute.
+The selected strip's footer previews the next phase or live note.
 The entire strip selects the part, with a colored rail and keyboard focus outline.
 Container queries compact narrow strips without truncating values; on mobile,
 strips become horizontal rows. Parts beyond the level's `parts` are drawn as
 narrow sealed slots without canvases. A charging breath fills the curve from
 the bottom, while a faint area under each waveform shows its displacement.
-Assist overlays the
-target's per-part waves, including a flat line for silent or cancelled parts,
-and reveals the authored sequence. Per-part hue is
+Assist overlays only the current layer's authored per-part waves, excluding
+the locked prefix while retaining the continuing slot phases, including a flat
+line for parts silent or cancelled in this layer. The main scope and scoring
+remain cumulative. Assist also reveals the authored sequence. Per-part hue is
 data in `PIPES` and drives canvas and CSS alike.
 
 ## Resource lifetimes

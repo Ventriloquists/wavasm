@@ -10,16 +10,26 @@ import { useController, type Controller } from './controller.ts'
 import type { Surface } from './engine/display.ts'
 import type { Side } from './engine/input.ts'
 import { CAMPAIGN, LAYERS, SECTORS } from './engine/levels.ts'
-import { MATCH_THRESHOLD, PIPES, frequencyOf, similarity, spectrum } from './engine/signal.ts'
+import { MATCH_THRESHOLD, PIPES, similarity, spectrum, type Tone } from './engine/signal.ts'
 import { advance, degrees, game$, persistGame, reset, resetCampaign, sectorOf, select, setMode, undo } from './state.ts'
 
 const pad = (value: number, length = 2) => value.toString().padStart(length, '0')
 const hueStyle = (pipe: number) => ({ '--hue': PIPES[pipe]!.hue }) as CSSProperties
+const waveFormula = (pipe: number, phase: string) => `sin(${PIPES[pipe]!.harmonic === 1 ? '' : PIPES[pipe]!.harmonic}θ + ${phase})`
+const toneFormula = (tone: Tone, slot: number) => `${tone.amplitude.toFixed(2)}·${waveFormula(tone.pipe, `${degrees(slot)}°`)}`
 
 const Canvas = ({ controller, surface }: { controller: Controller; surface: Surface }) => {
     const ref = useRef<HTMLCanvasElement>(null)
-    const pipe = surface.kind === 'lane' ? surface.pipe : -1
-    useEffect(() => controller.display.attach(ref.current!, pipe < 0 ? { kind: 'scope' } : { kind: 'lane', pipe }), [controller, pipe])
+    const { kind } = surface
+    const index = surface.kind === 'lane' ? surface.pipe : surface.kind === 'tone' ? surface.slot : -1
+    useEffect(
+        () =>
+            controller.display.attach(
+                ref.current!,
+                kind === 'lane' ? { kind, pipe: index } : kind === 'tone' ? { kind, slot: index } : { kind }
+            ),
+        [controller, kind, index]
+    )
     return <canvas ref={ref} className="surface" aria-hidden="true" />
 }
 
@@ -215,7 +225,7 @@ const TopBar = ({ controller }: { controller: Controller }) => {
                     </Switch.Root>
                     <kbd>A</kbd>
                 </span>
-                <Manual />
+                <Manual controller={controller} />
             </div>
         </header>
     )
@@ -226,6 +236,30 @@ const NEXT = {
     final: { note: 'all sectors synchronized', label: 'restart from SEC-01' },
     sector: { note: 'sector synchronized', label: 'next sector' },
     layer: { note: 'layer locked · your signal stacks', label: 'next layer' },
+}
+
+const MixFormula = () => {
+    const tones = useSelector(game$.tones)
+    const live = useSelector(() => (game$.charging.get() ? { pipe: game$.selected.get(), amplitude: game$.charge.get() } : null))
+    const mix = live ? [...tones, live] : tones
+    return (
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling through the full formula.
+        <div className="mix-formula" aria-label="Signal formula" tabIndex={0} role="region">
+            <span>Σ a·sin(hθ + φ) = </span>
+            {mix.length > 0 ? (
+                mix.map((tone, slot) => (
+                    <span key={`slot-${slot}`} className={slot === tones.length ? 'live-term' : ''}>
+                        {slot > 0 && ' + '}
+                        <span style={hueStyle(tone.pipe)} className="formula-term">
+                            {toneFormula(tone, slot)}
+                        </span>
+                    </span>
+                ))
+            ) : (
+                <span className="dim">0</span>
+            )}
+        </div>
+    )
 }
 
 const Scope = ({ controller }: { controller: Controller }) => {
@@ -246,7 +280,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
         <section className="panel scope" aria-label="Oscilloscope: target versus your signal">
             <header className="panel-head">
                 <span>
-                    <b>scope</b>.mix <span className="dim">Σ sin(hθ + φ) · one fundamental cycle</span>
+                    <b>scope</b>.mix <span className="dim">· one fundamental cycle</span>
                 </span>
                 <span className="legend">
                     <span className="key-target">target</span>
@@ -255,6 +289,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
                     <span className="key-parts">parts</span>
                 </span>
             </header>
+            <MixFormula />
             <div className="plot">
                 <Canvas controller={controller} surface={{ kind: 'scope' }} />
                 <div className="ticks x" aria-hidden="true">
@@ -283,6 +318,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
                     </div>
                 )}
             </div>
+            <LockedParts controller={controller} />
         </section>
     )
 }
@@ -294,7 +330,19 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
     const charge = useSelector(() => (game$.charging.get() && game$.selected.get() === pipe ? game$.charge.get() : null))
     const locked = useSelector(() => game$.charging.get() || game$.status.get() === 'solved')
     const tones = useSelector(game$.tones)
-    const stack = tones.flatMap((tone, slot) => (tone.pipe === pipe ? [{ slot, amplitude: tone.amplitude }] : []))
+    const count = tones.filter((tone) => tone.pipe === pipe).length
+    const ref = useRef<HTMLButtonElement>(null)
+    const previousCountRef = useRef(tones.length)
+    useEffect(() => {
+        const added = tones.length > previousCountRef.current && tones.at(-1)?.pipe === pipe
+        previousCountRef.current = tones.length
+        if (!added || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+        const animation = ref.current?.animate(
+            [{ backgroundColor: `oklch(0.8 0.16 ${PIPES[pipe]!.hue} / 0.24)` }, { backgroundColor: 'transparent' }],
+            { duration: 260, easing: 'ease-out' }
+        )
+        return () => animation?.cancel()
+    }, [tones, pipe])
     const level = useSelector(() => {
         const tones = game$.tones.get()
         const live = game$.charging.get() && game$.selected.get() === pipe
@@ -314,48 +362,49 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
             style={hueStyle(pipe)}
         >
             <Button
+                ref={ref}
                 className="lane-control"
-                disabled={locked}
-                aria-label={`Select ${PIPES[pipe]!.name}, harmonic ${PIPES[pipe]!.harmonic}, ${frequencyOf(pipe)} Hz`}
-                aria-describedby={`part-${pipe}-level part-${pipe}-stack part-${pipe}-shift`}
+                data-part={pipe}
+                disabled={locked && !selected}
+                aria-label={`Select ${PIPES[pipe]!.name}, harmonic ${PIPES[pipe]!.harmonic}`}
+                aria-describedby={`part-${pipe}-level part-${pipe}-shift`}
                 aria-keyshortcuts={(pipe + 1).toString()}
                 aria-pressed={selected}
-                onClick={() => select(pipe)}
+                onClick={() => {
+                    select(pipe)
+                    controller.focusPart()
+                }}
+                onBlur={(event) => {
+                    delete event.currentTarget.dataset.gameFocus
+                }}
             >
                 <span className="lane-head">
                     <span className="lane-name">{PIPES[pipe]!.name}</span>
                     <kbd aria-hidden="true">{pipe + 1}</kbd>
                     <span className="lane-meta">
                         <span>H{PIPES[pipe]!.harmonic}</span>
-                        <span>{frequencyOf(pipe)} Hz</span>
+                        <span>{waveFormula(pipe, 'φ')}</span>
                     </span>
                 </span>
                 <span className="pipe">
                     <span className="lane-charge" style={{ '--charge': charge ?? 0 } as CSSProperties} />
                     <Canvas controller={controller} surface={{ kind: 'lane', pipe }} />
                 </span>
-                <span className="lane-level" id={`part-${pipe}-level`} title="Live sum of all breaths on this part">
+                <span className="lane-level" id={`part-${pipe}-level`} title="Live sum of all notes on this part">
                     <span className="lane-amplitude">
                         <span className="lane-sigma">Σ</span>
                         {level?.amplitude ?? '0.00'}
                     </span>
                     <span className="lane-phase">{level ? `∠${level.phase}°` : 'silent'}</span>
                 </span>
-                <span className="lane-stack" id={`part-${pipe}-stack`}>
-                    {stack.map(({ slot, amplitude }) => (
-                        <span className="lane-tone" key={slot} title={`Slot ${slot + 1}`}>
-                            {phasor(amplitude, degrees(slot))}
-                        </span>
-                    ))}
-                </span>
                 <span className="lane-shift" id={`part-${pipe}-shift`}>
                     {shift !== null ? (
                         <>
-                            <span>{charge === null ? 'next' : 'breath'}</span>
+                            <span>{charge === null ? 'next' : 'amplitude'}</span>
                             <span>{charge === null ? `φ ${shift}°` : phasor(charge, shift)}</span>
                         </>
                     ) : (
-                        <span>{selected ? 'selected' : `${stack.length} ${stack.length === 1 ? 'breath' : 'breaths'}`}</span>
+                        <span>{selected ? 'selected' : `${count} ${count === 1 ? 'note' : 'notes'}`}</span>
                     )}
                 </span>
             </Button>
@@ -365,15 +414,40 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
 
 const Lanes = ({ controller }: { controller: Controller }) => {
     const parts = useSelector(() => game$.target.parts.get())
+    const phase = useSelector(() => degrees(game$.tones.get().length))
+    const canUndo = useSelector(() => game$.tones.get().length > game$.target.base.get())
     return (
         <section className="panel lanes" aria-label="Flute parts">
             <header className="panel-head">
                 <span>
-                    <b>flute parts</b> <span className="dim">· harmonic bank. order matters</span>
+                    <b>flute parts</b> <span className="dim">· order matters</span>
+                    <span className="current-phase"> · current phase: {phase}°</span>
                 </span>
-                <span className="dim">
-                    {parts}/{PIPES.length} online
-                </span>
+                <div className="lane-actions">
+                    <span className="dim">
+                        {parts}/{PIPES.length} online
+                    </span>
+                    <Button
+                        className="chip toggle"
+                        disabled={!canUndo}
+                        onClick={() => {
+                            controller.stop()
+                            undo()
+                        }}
+                    >
+                        pop <kbd>Z</kbd>
+                    </Button>
+                    <Button
+                        className="chip toggle"
+                        disabled={!canUndo}
+                        onClick={() => {
+                            controller.stop()
+                            reset()
+                        }}
+                    >
+                        clear <kbd>R</kbd>
+                    </Button>
+                </div>
             </header>
             <ol>
                 {PIPES.map((pipe, index) =>
@@ -440,73 +514,53 @@ const Objective = ({ controller }: { controller: Controller }) => {
     )
 }
 
-const Memory = ({ controller }: { controller: Controller }) => {
+const LockedParts = ({ controller }: { controller: Controller }) => {
     const tones = useSelector(game$.tones)
     const level = useSelector(game$.target)
     const assist = useSelector(game$.assist)
     const charging = useSelector(game$.charging)
+    const selected = useSelector(game$.selected)
+    const charge = useSelector(game$.charge)
+    const ref = useRef<HTMLOListElement>(null)
+    useEffect(() => {
+        const list = ref.current!
+        const slot = list.children[Math.min(tones.length, level.tones.length - 1)]
+        if (slot instanceof HTMLElement) list.scrollLeft = slot.offsetLeft - list.offsetLeft
+    }, [tones.length, level.code, level.tones.length])
     return (
-        <section className="panel memory">
-            <header className="panel-head">
-                <span>
-                    <b>phase</b>.memory{' '}
-                    <span className="dim">
-                        {pad(tones.length)}/{pad(level.tones.length)}
-                    </span>
-                </span>
-                <span className="dim">φ = slot · 90°</span>
-            </header>
-            <ol>
+        <section className="locked-parts" aria-label="Locked in parts">
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling through ordered slots. */}
+            <ol ref={ref} tabIndex={0} aria-label="Ordered signal slots">
                 {level.tones.map((hint, index) => {
                     const tone = tones[index]
                     const next = index === tones.length
+                    const preview = next && charging ? { pipe: selected, amplitude: charge } : null
+                    const shown = tone ?? preview
                     return (
                         <li
                             key={`${level.code}:${index}`}
                             className={`${tone ? 'filled' : ''} ${index < level.base ? 'stacked' : ''} ${next ? 'next' : ''} ${next && charging ? 'charging' : ''}`}
-                            style={tone ? hueStyle(tone.pipe) : undefined}
+                            style={shown ? hueStyle(shown.pipe) : undefined}
                         >
-                            <span className="dim">[{index}]</span>
-                            <span className="phase">{pad(degrees(index), 3)}°</span>
-                            {tone ? (
-                                <>
-                                    <span className="op">{PIPES[tone.pipe]!.name}</span>
-                                    <span>a={tone.amplitude.toFixed(2)}</span>
-                                </>
+                            <span className="dim">{index < level.base ? 'stacked' : `slot ${index + 1}`}</span>
+                            <span className={shown ? 'op' : 'dim'}>{shown ? PIPES[shown.pipe]!.name : next ? 'next' : 'empty'}</span>
+                            <span className="locked-wave">
+                                {shown && <Canvas controller={controller} surface={{ kind: 'tone', slot: index }} />}
+                            </span>
+                            {shown ? (
+                                <span className="locked-formula">{toneFormula(shown, index)}</span>
                             ) : (
-                                <span className="dim op">{next ? (charging ? '▮ charging' : '▮ awaiting') : '·'}</span>
+                                <span className="locked-formula dim">a·sin(hθ + {degrees(index)}°)</span>
                             )}
                             {assist && (
                                 <span className="hint" style={hueStyle(hint.pipe)}>
-                                    {PIPES[hint.pipe]!.name} {hint.amplitude.toFixed(2)}
+                                    target: {toneFormula(hint, index)}
                                 </span>
                             )}
                         </li>
                     )
                 })}
             </ol>
-            <div className="row">
-                <Button
-                    className="action"
-                    disabled={tones.length <= level.base}
-                    onClick={() => {
-                        controller.stop()
-                        undo()
-                    }}
-                >
-                    pop <kbd>Z</kbd>
-                </Button>
-                <Button
-                    className="action"
-                    disabled={tones.length <= level.base}
-                    onClick={() => {
-                        controller.stop()
-                        reset()
-                    }}
-                >
-                    clear <kbd>R</kbd>
-                </Button>
-            </div>
         </section>
     )
 }
@@ -594,12 +648,12 @@ const InputBar = ({ controller }: { controller: Controller }) => {
                 <span className="charge-fill" aria-hidden="true" />
                 <span className="charge-text">
                     {charging
-                        ? `breath ${Math.round(charge * 100)}% · release to place`
+                        ? `amplitude ${Math.round(charge * 100)}% · release to lock in`
                         : solved
                           ? 'locked · both shifts or ↵ to continue'
                           : full
-                            ? 'memory full · both shifts to pop · hold to rewind'
-                            : 'hold both shifts — or this bar — to breathe'}
+                            ? 'slots full · Enter or both shifts to pop · hold to rewind'
+                            : 'raise amplitude · hold Enter, both shifts, or this bar'}
                 </span>
             </Button>
             <Button className="key" aria-label="Next part" {...side('right')}>
@@ -610,14 +664,14 @@ const InputBar = ({ controller }: { controller: Controller }) => {
     )
 }
 
-const Manual = () => {
+const Manual = ({ controller }: { controller: Controller }) => {
     const open = useSelector(game$.manual)
     return (
         <Dialog.Root open={open} onOpenChange={(value) => game$.manual.set(value)}>
             <Dialog.Trigger className="chip toggle">how to play</Dialog.Trigger>
             <Dialog.Portal>
                 <Dialog.Backdrop className="backdrop" />
-                <Dialog.Popup className="manual tutorial">
+                <Dialog.Popup className="manual tutorial" finalFocus={controller.focusPart}>
                     <header className="panel-head">
                         <span>
                             <b>WAVASM(6)</b> <span className="dim">how to play</span>
@@ -641,31 +695,31 @@ const Manual = () => {
                             </dd>
                             <dt>2. add</dt>
                             <dd>
-                                Hold the wide bar at the bottom, or press and hold both <kbd>Shift</kbd> keys together. This builds a
-                                note, called a breath. Hold longer for a stronger note, up to 2 seconds. Release the bar or either key
-                                to add it. Let go of both keys before adding another.
+                                Hold the wide bar at the bottom, <kbd>Enter</kbd>, or both <kbd>Shift</kbd> keys together to raise
+                                amplitude. Hold longer for a stronger note, up to 2 seconds. Release to lock it into the horizontal
+                                parts bar. Let go of all held keys before adding another.
                             </dd>
                             <dt>3. match</dt>
                             <dd>
-                                Each breath fills one slot in “phase memory.” Fill all the slots and reach at least {MATCH_THRESHOLD}%
+                                Each note fills one slot in “locked in parts.” Fill all the slots and reach at least {MATCH_THRESHOLD}%
                                 match to solve the puzzle (“locked”). Then tap the bottom bar or press both <kbd>Shift</kbd> keys to
                                 continue.
                             </dd>
                             <dt>try again</dt>
                             <dd>
-                                Not a match yet? Press <kbd>Z</kbd> to undo your last breath, or <kbd>R</kbd> to clear the breaths you
-                                can change. When all slots are full, the bottom bar or both <kbd>Shift</kbd> keys undo instead of
-                                adding; keep holding to undo more. Try a different part or a shorter or longer hold.
+                                Not a match yet? Press <kbd>Z</kbd> to undo your last note, or <kbd>R</kbd> to clear the notes you can
+                                change. When all slots are full, the bottom bar, <kbd>Enter</kbd>, or both <kbd>Shift</kbd> keys undo
+                                instead of adding; keep holding to undo more. Try a different part or a shorter or longer hold.
                             </dd>
                             <dt>get a hint</dt>
                             <dd>
-                                Turn on assist (or press <kbd>A</kbd>) to see the target for each part and the sequence of breaths to
-                                aim for. Press <kbd>T</kbd> to hear the target and <kbd>Y</kbd> to hear your version.
+                                Turn on assist (or press <kbd>A</kbd>) to see the target for each part and the sequence of notes to aim
+                                for. Press <kbd>T</kbd> to hear the target and <kbd>Y</kbd> to hear your version.
                             </dd>
                             <dt>why order matters</dt>
                             <dd>
                                 Each slot shifts its note along the wave. This is called phase. Adding the same part again can make it
-                                stronger or cancel some of it out, so the order of your breaths matters too.
+                                stronger or cancel some of it out, so the order of your notes matters too.
                             </dd>
                             <dt>campaign</dt>
                             <dd>
@@ -676,9 +730,9 @@ const Manual = () => {
                             </dd>
                             <dt>more keys</dt>
                             <dd>
-                                <kbd>1</kbd>–<kbd>7</kbd> choose a part · <kbd>Esc</kbd> cancel a breath · hold <kbd>Space</kbd> to
-                                keep hearing your sound · <kbd>M</kbd> mute/unmute · <kbd>Enter</kbd> continue after solving ·{' '}
-                                <kbd>G</kbd> switch campaign/random puzzles · <kbd>N</kbd> new random puzzle
+                                <kbd>1</kbd>–<kbd>7</kbd> choose a part · <kbd>Esc</kbd> cancel a note · hold <kbd>Space</kbd> to keep
+                                hearing your sound · <kbd>M</kbd> mute/unmute · hold <kbd>Enter</kbd> to raise amplitude; tap to
+                                continue after solving · <kbd>G</kbd> switch campaign/random puzzles · <kbd>N</kbd> new random puzzle
                             </dd>
                         </dl>
                     </div>
@@ -700,7 +754,6 @@ export default function App() {
                 <Lanes controller={controller} />
                 <aside className="side">
                     <Objective controller={controller} />
-                    <Memory controller={controller} />
                     <Console />
                 </aside>
             </main>

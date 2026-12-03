@@ -125,7 +125,7 @@ export const cancelCharge = () => {
     batch(() => {
         game$.charging.set(false)
         game$.charge.set(0)
-        if (wasCharging) say('breath aborted', 'warn')
+        if (wasCharging) say('amplitude raise cancelled', 'warn')
     })
 }
 
@@ -138,7 +138,7 @@ export const move = (direction: number) => select(game$.selected.peek() + direct
 
 export type Chord = 'breathe' | 'rewind' | 'advance'
 
-/** A two-key chord breathes, pops a full phase memory, or advances a locked target. */
+/** A chord raises amplitude, pops a full parts bar, or advances a locked target. */
 export const chordIntent = (): Chord => {
     if (game$.status.peek() === 'solved') return 'advance'
     return game$.tones.peek().length >= currentLevel().tones.length ? 'rewind' : 'breathe'
@@ -160,7 +160,7 @@ export const commitCharge = () => {
         game$.charging.set(false)
         game$.charge.set(0)
         if (charge < MIN_CHARGE) {
-            say('breath too short :: hold both keys longer', 'warn')
+            say('note too short :: hold Enter, both shifts, or the bar longer', 'warn')
             return
         }
         const tone = { pipe: selected, amplitude: charge }
@@ -207,7 +207,7 @@ export const reset = () => {
         cancelCharge()
         game$.tones.set((tones) => tones.slice(0, currentLevel().base))
         game$.status.set('playing')
-        say('phase memory cleared')
+        say('unstacked parts cleared')
     })
 }
 

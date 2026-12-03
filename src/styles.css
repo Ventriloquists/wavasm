@@ -374,7 +374,7 @@ kbd {
 .side {
     grid-area: side;
     display: grid;
-    grid-template-rows: auto auto minmax(80px, 1fr);
+    grid-template-rows: auto minmax(80px, 1fr);
     gap: 6px;
     min-height: 0;
 }
@@ -383,6 +383,39 @@ kbd {
     display: block;
     width: 100%;
     height: 100%;
+}
+
+.mix-formula {
+    flex: none;
+    padding: 6px 10px;
+    overflow-x: auto;
+    white-space: nowrap;
+    font-size: 11px;
+    scrollbar-width: thin;
+}
+
+.formula-term {
+    color: oklch(0.8 0.16 var(--hue));
+}
+
+.live-term {
+    opacity: 0.65;
+}
+
+.lanes .panel-head {
+    height: auto;
+    min-height: 28px;
+    padding-block: 4px;
+    white-space: normal;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+}
+
+.current-phase {
+    display: inline-block;
+    color: var(--warn);
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
 }
 
 .legend {
@@ -533,7 +566,7 @@ kbd {
 
 .lane-control {
     display: grid;
-    grid-template: 'head' 48px 'wave' 64px 'level' auto 'stack' 1fr 'shift' auto / minmax(0, 1fr);
+    grid-template: 'head' 58px 'wave' 64px 'level' auto 'shift' auto / minmax(0, 1fr);
     min-width: 0;
     padding: 0;
     border: 1px solid var(--line);
@@ -561,6 +594,10 @@ kbd {
 .lane-control:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
+}
+
+.lane-control[data-game-focus]:focus-visible {
+    outline: none;
 }
 
 .lane-control:disabled {
@@ -599,6 +636,10 @@ kbd {
     font-size: 9px;
 }
 
+.lane-meta>span {
+    white-space: nowrap;
+}
+
 .lane-name {
     color: var(--accent);
     font-weight: 600;
@@ -613,6 +654,7 @@ kbd {
     justify-content: space-between;
     gap: 0 6px;
     padding: 8px 8px 6px;
+    margin-bottom: 6px;
 }
 
 .lane-amplitude {
@@ -636,25 +678,6 @@ kbd {
 .lane-phase {
     white-space: nowrap;
     font-size: 10px;
-}
-
-.lane-stack {
-    grid-area: stack;
-    display: flex;
-    flex-wrap: wrap;
-    align-content: flex-start;
-    gap: 3px;
-    min-height: 28px;
-    padding: 0 8px 8px;
-    font-size: 10px;
-}
-
-.lane-tone {
-    padding: 1px 3px;
-    background: rgb(120 150 170 / 0.065);
-    border-left: 1px solid oklch(0.8 0.16 var(--hue) / 0.45);
-    color: var(--text);
-    white-space: nowrap;
 }
 
 .lane-shift {
@@ -716,7 +739,6 @@ kbd {
 
     .lane-head,
     .lane-level,
-    .lane-stack,
     .lane-shift {
         padding-left: 4px;
         padding-right: 4px;
@@ -731,9 +753,6 @@ kbd {
         gap: 4px;
     }
 
-    .lane-tone {
-        padding-inline: 1px;
-    }
 }
 
 /* ---------- side ---------- */
@@ -827,55 +846,115 @@ kbd {
     font-size: 10px;
 }
 
-.memory ol {
-    margin: 0;
-    padding: 6px 0;
-    list-style: none;
+.locked-parts {
+    flex: none;
+    min-width: 0;
+    border-top: 1px solid var(--line);
 }
 
-.memory li {
-    --accent: oklch(0.8 0.16 var(--hue, 0));
-    display: grid;
-    grid-template-columns: 30px 40px 1fr auto;
+.lane-actions {
+    display: flex;
+    align-items: center;
     gap: 8px;
-    padding: 2px 10px;
-    font-size: 12px;
     white-space: nowrap;
 }
 
-.memory li.filled .op {
+.locked-parts ol {
+    position: relative;
+    display: flex;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 10px 10px;
+    overflow-x: auto;
+    list-style: none;
+    scrollbar-width: thin;
+}
+
+.locked-parts li {
+    --accent: oklch(0.8 0.16 var(--hue, 0));
+    flex: 1 0 180px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.locked-parts li.filled .op,
+.locked-parts li.charging .op {
     color: var(--accent);
 }
 
-.memory li.stacked {
+.locked-parts li.filled {
+    border-top-color: oklch(0.8 0.16 var(--hue) / 0.65);
+    animation: part-lock 260ms ease-out;
+}
+
+.locked-parts li.stacked {
     opacity: 0.55;
+    animation: none;
 }
 
-.memory li.stacked .dim:first-child::before {
-    content: '≡';
-    margin-right: 2px;
+.locked-parts li.charging {
+    border-color: var(--accent);
+    background: oklch(0.8 0.16 var(--hue) / 0.08);
 }
 
-.memory li.next {
+.locked-parts li.next:not(.charging) {
     background: rgb(255 255 255 / 0.03);
 }
 
-.memory li.charging .op {
-    color: #fff;
+.lane-actions .chip:disabled {
+    opacity: 0.35;
+    cursor: default;
 }
 
-.memory .phase {
-    color: var(--warn);
+.locked-wave {
+    position: relative;
+    grid-column: 1 / -1;
+    height: 36px;
+    background: var(--bg);
 }
 
-.memory .hint {
-    grid-column: 4;
+.locked-wave .surface {
+    position: absolute;
+    inset: 0;
+}
+
+.locked-formula {
+    grid-column: 1 / -1;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+}
+
+.locked-formula.dim {
+    color: var(--dim);
+}
+
+.locked-parts .hint {
+    grid-column: 1 / -1;
     color: oklch(0.8 0.16 var(--hue) / 0.55);
-    font-size: 11px;
+    font-size: 10px;
 }
 
-.memory .row {
-    padding: 0 10px 10px;
+@keyframes part-lock {
+    from {
+        transform: translateY(3px);
+        background: oklch(0.8 0.16 var(--hue) / 0.24);
+    }
+
+    to {
+        transform: translateY(0);
+        background: transparent;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .locked-parts li.filled {
+        animation: none;
+    }
 }
 
 .console ol {
@@ -1070,7 +1149,7 @@ kbd {
     }
 
     .workspace {
-        grid-template: 'scope' 42vh 'lanes' auto 'side' auto / minmax(0, 1fr);
+        grid-template: 'scope' minmax(340px, 42vh) 'lanes' auto 'side' auto / minmax(0, 1fr);
     }
 
     .lanes ol {
@@ -1084,7 +1163,7 @@ kbd {
     .lane-control {
         grid-template:
             'head wave level' 64px
-            'stack stack shift' auto
+            'shift shift shift' auto
             / 100px minmax(0, 1fr) 92px;
     }
 
@@ -1100,12 +1179,6 @@ kbd {
 
     .pipe {
         margin: 8px 0;
-    }
-
-    .lane-stack {
-        align-content: center;
-        padding: 5px 8px;
-        border-top: 1px solid var(--line);
     }
 
     .lane-shift {
@@ -1124,7 +1197,7 @@ kbd {
     }
 
     .side {
-        grid-template-rows: auto auto 160px;
+        grid-template-rows: auto 160px;
     }
 
     .inputbar {

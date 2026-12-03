@@ -1,13 +1,16 @@
 import { clamp, vec2, type Vec2 } from 'math'
 import { spring, spring2, type Spring } from 'math/time'
 
-import { PIPES, emptySpectrum, evaluate, type Spectrum } from './signal.ts'
+import { PIPES, emptySpectrum, evaluate, phaseFor, type Spectrum, type Tone } from './signal.ts'
 
-export type Surface = { kind: 'scope' } | { kind: 'lane'; pipe: number }
+export type Surface = { kind: 'scope' } | { kind: 'lane'; pipe: number } | { kind: 'tone'; slot: number }
 
 export interface Scene {
     target: Spectrum
+    laneTarget: Spectrum
     mix: Spectrum
+    tones: readonly Tone[]
+    live: Tone | null
     selected: number
     assist: boolean
     solved: boolean
@@ -43,17 +46,22 @@ export class Display {
     private surfaces = new Map<HTMLCanvasElement, Attached>()
     private mix = PIPES.map(() => spring2.create())
     private target = PIPES.map(() => spring2.create())
+    private laneTarget = PIPES.map(() => spring2.create())
     private extent = spring.create(1)
     private laneExtent = spring.create(1)
     private shownMix = emptySpectrum()
     private shownTarget = emptySpectrum()
+    private shownLaneTarget = emptySpectrum()
     private extentGoal = 1
     private laneGoal = 1
     private frame = 0
     private last = 0
     private scene: Scene = {
         target: emptySpectrum(),
+        laneTarget: emptySpectrum(),
         mix: emptySpectrum(),
+        tones: [],
+        live: null,
         selected: 0,
         assist: false,
         solved: false,
@@ -88,7 +96,8 @@ export class Display {
             const theta = (i / 256) * TAU
             peak = Math.max(peak, Math.abs(evaluate(scene.mix, theta)), Math.abs(evaluate(scene.target, theta)))
         }
-        for (let i = 0; i < PIPES.length; i++) lanePeak = Math.max(lanePeak, vec2.length(scene.mix[i]!), vec2.length(scene.target[i]!))
+        for (let i = 0; i < PIPES.length; i++)
+            lanePeak = Math.max(lanePeak, vec2.length(scene.mix[i]!), vec2.length(scene.laneTarget[i]!))
         this.extentGoal = peak * 1.18
         this.laneGoal = lanePeak * 1.12
         this.request()
@@ -117,11 +126,12 @@ export class Display {
 
     private step(delta: number) {
         let moving = false
-        const { mix, target } = this.scene
+        const { mix, target, laneTarget } = this.scene
         for (let i = 0; i < PIPES.length; i++) {
             for (const [state, goal, shown] of [
                 [this.mix[i]!, mix[i]!, this.shownMix[i]!],
                 [this.target[i]!, target[i]!, this.shownTarget[i]!],
+                [this.laneTarget[i]!, laneTarget[i]!, this.shownLaneTarget[i]!],
             ] as const) {
                 spring2.damp(state, goal, SMOOTH, delta)
                 if (settle(state, goal)) {
@@ -149,7 +159,23 @@ export class Display {
         ctx.setTransform(ctx.canvas.width / width, 0, 0, ctx.canvas.height / height, 0, 0)
         ctx.clearRect(0, 0, width, height)
         if (surface.kind === 'scope') this.drawScope(ctx, width, height)
-        else this.drawLane(ctx, width, height, surface.pipe)
+        else if (surface.kind === 'lane') this.drawLane(ctx, width, height, surface.pipe)
+        else this.drawTone(ctx, width, height, surface.slot)
+    }
+
+    private drawTone(ctx: CanvasRenderingContext2D, w: number, h: number, slot: number) {
+        const tone = this.scene.tones[slot] ?? (slot === this.scene.tones.length ? this.scene.live : null)
+        grid(ctx, w, h, 4, 2)
+        if (!tone) return
+        const n = clamp(Math.round(w / 2), 48, 700)
+        trace(
+            ctx,
+            n,
+            (i) => (i / n) * w,
+            (i) => h / 2 - toneValue(tone, slot, (i / n) * TAU) * (h / 2 - 3),
+            hue(tone.pipe),
+            1.4
+        )
     }
 
     private drawScope(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -194,10 +220,9 @@ export class Display {
 
     /** One fundamental cycle runs left to right; displacement is vertical. */
     private drawLane(ctx: CanvasRenderingContext2D, w: number, h: number, pipe: number) {
-        const { selected, assist } = this.scene
+        const { assist, live, tones } = this.scene
         const extent = this.laneExtent.value
-        const mix = this.shownMix[pipe]!
-        const target = this.shownTarget[pipe]!
+        const target = this.shownLaneTarget[pipe]!
         const cy = h / 2
         const r = h / 2 - 4
         const n = clamp(Math.round(w / 2), 48, 700)
@@ -213,22 +238,29 @@ export class Display {
             trace(ctx, n, x, wave(target), hue(pipe, 0.5), 1.2)
             ctx.setLineDash([])
         }
-        if (vec2.squaredLength(mix) > 1e-6) {
-            const y = wave(mix)
+        for (const [slot, tone] of tones.entries()) {
+            if (tone.pipe !== pipe) continue
+            trace(ctx, n, x, (i) => cy - (toneValue(tone, slot, (i / n) * TAU) / extent) * r, hue(pipe, 0.3), 1)
+        }
+        if (live?.pipe === pipe && live.amplitude > 0) {
+            const y = (i: number) => cy - (toneValue(live, tones.length, (i / n) * TAU) / extent) * r
             ctx.beginPath()
             ctx.moveTo(0, cy)
             for (let i = 0; i <= n; i++) ctx.lineTo(x(i), y(i))
             ctx.lineTo(w, cy)
             ctx.closePath()
-            ctx.fillStyle = hue(pipe, selected === pipe ? 0.12 : 0.06)
+            ctx.fillStyle = hue(pipe, 0.12)
             ctx.fill()
-            ctx.globalAlpha = selected === pipe ? 0.2 : 0.1
-            trace(ctx, n, x, wave(mix), hue(pipe), 5)
+            ctx.globalAlpha = 0.2
+            trace(ctx, n, x, y, hue(pipe), 5)
             ctx.globalAlpha = 1
-            trace(ctx, n, x, wave(mix), hue(pipe, 1, 0.86), 1.6)
+            trace(ctx, n, x, y, hue(pipe, 1, 0.86), 1.6)
         }
     }
 }
+
+const toneValue = (tone: Tone, slot: number, theta: number) =>
+    tone.amplitude * Math.sin(PIPES[tone.pipe]!.harmonic * theta + phaseFor(slot))
 
 const grid = (ctx: CanvasRenderingContext2D, w: number, h: number, columns: number, rows: number) => {
     const minor = new Path2D()

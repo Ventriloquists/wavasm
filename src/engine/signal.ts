@@ -38,9 +38,11 @@ export const emptySpectrum = (): Spectrum => PIPES.map(() => vec2.create())
 const scratch = vec2.create()
 const phasor = polar.create()
 
-export const spectrum = (tones: readonly Tone[], out = emptySpectrum()): Spectrum => {
+/** `start` excludes locked slots without restarting the remaining tones' phases. */
+export const spectrum = (tones: readonly Tone[], out = emptySpectrum(), start = 0): Spectrum => {
     for (const bin of out) vec2.zero(bin)
-    for (const [index, tone] of tones.entries()) {
+    for (let index = start; index < tones.length; index++) {
+        const tone = tones[index]!
         polar.toVec2(scratch, polar.set(phasor, tone.amplitude, phaseFor(index)))
         vec2.add(out[tone.pipe]!, out[tone.pipe]!, scratch)
     }

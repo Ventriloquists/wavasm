@@ -92,6 +92,22 @@ void test('every campaign layer remains solvable after minimum matches in all pr
     }
 })
 
+void test('layer assist excludes locked tones while preserving continuing phases and cancellation', () => {
+    const tones: Tone[] = [
+        { pipe: 0, amplitude: 0.6 },
+        { pipe: 1, amplitude: 0.4 },
+        { pipe: 2, amplitude: 0.35 },
+        { pipe: 0, amplitude: 0.3 },
+        { pipe: 2, amplitude: 0.35 },
+    ]
+    const layer = spectrum(tones, undefined, 2)
+    assert.ok(Math.abs(layer[0]![0]) < 1e-6)
+    assert.ok(Math.abs(layer[0]![1] + 0.3) < 1e-6)
+    assert.deepEqual([...layer[1]!], [0, 0])
+    assert.ok(Math.hypot(...layer[2]!) < 1e-6)
+    assert.ok(Math.abs(spectrum(tones, undefined, 3)[2]![0] - 0.35) < 1e-6)
+})
+
 void test('a chord preserves selection, saturates, and commits once without residual movement', () => {
     const moves: number[] = []
     let charge = 0

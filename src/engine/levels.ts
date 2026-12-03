@@ -36,9 +36,9 @@ export const SECTORS = [
         name: 'first.light',
         parts: 3,
         layers: [
-            ['ROOT:.60 BLOOM:.40', 'Two parts. Breathe the root, then a softer octave.'],
+            ['ROOT:.60 BLOOM:.40', 'Two parts. Raise the root amplitude, then add a softer octave.'],
             ['DRIFT:.35', 'Your signal stays. Layers stack; add the third part.'],
-            ['ROOT:.30', 'Slot 3 sits at 270°. A second root breath rotates the first.'],
+            ['ROOT:.30', 'Slot 3 sits at 270°. A second root note rotates the first.'],
         ],
     },
     {
@@ -47,7 +47,7 @@ export const SECTORS = [
         layers: [
             ['DRIFT:.50 ROOT:.70 BLOOM:.45', 'Sequence order sets each phase.'],
             ['DRIFT:.40', 'Turn the third harmonic.'],
-            ['BLOOM:.25 ROOT:.25', 'A breath can take away. Thin the octave, swell the root.'],
+            ['BLOOM:.25 ROOT:.25', 'A note can take away. Thin the octave, swell the root.'],
         ],
     },
     {
@@ -55,8 +55,8 @@ export const SECTORS = [
         parts: 4,
         layers: [
             ['HALO:.50 ROOT:.60 DRIFT:.40', 'A fourth part comes online.'],
-            ['BLOOM:.45 BLOOM:.45', 'The octave sits at 315°. No single breath reaches it.'],
-            ['HALO:.30 DRIFT:.40', 'Same phase, same part: breaths reinforce.'],
+            ['BLOOM:.45 BLOOM:.45', 'The octave sits at 315°. No single note reaches it.'],
+            ['HALO:.30 DRIFT:.40', 'Same phase, same part: notes reinforce.'],
         ],
     },
     {
@@ -81,7 +81,7 @@ export const SECTORS = [
         name: 'undertow',
         parts: 5,
         layers: [
-            ['BLOOM:.60 PRISM:.35 ROOT:.50 HALO:.30', 'One breath per quadrant.'],
+            ['BLOOM:.60 PRISM:.35 ROOT:.50 HALO:.30', 'One note per quadrant.'],
             ['DRIFT:.65 PRISM:.35', 'Double the prism.'],
             ['BLOOM:.60 ROOT:.80', 'Erase the octave from layer one. The root turns.'],
         ],
@@ -137,7 +137,7 @@ export const SECTORS = [
         layers: [
             ['APEX:.50 SOL:.50 ROOT:.80', 'Top, bottom, and between.'],
             ['PRISM:.45 HALO:.45 APEX:.50', 'The apex leans to 45°.'],
-            ['DRIFT:.55 BLOOM:.60 SOL:.50', 'Last breaths. Lean the sixth to match.'],
+            ['DRIFT:.55 BLOOM:.60 SOL:.50', 'Last notes. Lean the sixth to match.'],
         ],
     },
 ] as const satisfies readonly { name: string; parts: number; layers: readonly (readonly [string, string])[] }[]
