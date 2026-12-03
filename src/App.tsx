@@ -5,7 +5,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Switch } from '@base-ui/react/switch'
 import { useSelector } from '@legendapp/state/react'
 import { polar } from 'math'
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from 'react'
 
 import { useController, type Controller } from './controller.ts'
 import type { Surface } from './engine/display.ts'
@@ -326,7 +326,7 @@ const Scope = ({ controller }: { controller: Controller }) => {
 
 const phasor = (amplitude: number, degrees: number) => `${amplitude.toFixed(2)}∠${degrees}°`
 
-const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) => {
+const Lane = ({ controller, pipe, collapsed }: { controller: Controller; pipe: number; collapsed: boolean }) => {
     const selected = useSelector(() => game$.selected.get() === pipe)
     const charge = useSelector(() => (game$.charging.get() && game$.selected.get() === pipe ? game$.charge.get() : null))
     const locked = useSelector(() => game$.charging.get() || game$.status.get() === 'solved')
@@ -359,7 +359,7 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
     })
     return (
         <li
-            className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'} ${level ? 'sounding' : ''}`}
+            className={`lane ${selected ? 'selected' : ''} ${charge === null ? '' : 'charging'} ${level ? 'sounding' : ''} ${collapsed ? 'collapsed' : ''}`}
             style={hueStyle(pipe)}
         >
             <Button
@@ -413,10 +413,54 @@ const Lane = ({ controller, pipe }: { controller: Controller; pipe: number }) =>
     )
 }
 
+type LaneFit = { room: number; full: number; collapsed: number; sealed: number; gap: number }
+
+// In the stacked mobile layout, expand only the strips that fit above the sticky input bar.
+const useLaneCapacity = (ref: RefObject<HTMLOListElement | null>, parts: number, selected: number) => {
+    const [fit, setFit] = useState<LaneFit | null>(null)
+    useLayoutEffect(() => {
+        const list = ref.current!
+        // #gameContainer is pinned to 100dvh, so it tracks the visible viewport.
+        const viewport = document.querySelector<HTMLElement>('#gameContainer')!
+        const inputbar = document.querySelector<HTMLElement>('.inputbar')!
+        const px = (value: string) => Number(value.replace('px', '')) || 0
+        const measure = () => {
+            const style = getComputedStyle(list)
+            if (style.flexDirection !== 'column') return setFit(null)
+            const bottom = viewport.clientHeight - inputbar.offsetHeight - px(getComputedStyle(inputbar.parentElement!).rowGap)
+            const top = list.getBoundingClientRect().top - viewport.getBoundingClientRect().top + px(style.paddingTop)
+            const next: LaneFit = {
+                room: bottom - top - px(style.paddingBottom),
+                full: list.querySelector<HTMLElement>('.lane:not(.sealed, .collapsed)')?.offsetHeight ?? 0,
+                collapsed: px(style.getPropertyValue('--lane-collapsed')),
+                sealed: px(style.getPropertyValue('--lane-sealed')),
+                gap: px(style.rowGap),
+            }
+            setFit((previous) =>
+                previous && (Object.keys(next) as (keyof LaneFit)[]).every((key) => previous[key] === next[key]) ? previous : next
+            )
+        }
+        const observer = new ResizeObserver(measure)
+        for (const element of [list, viewport, inputbar]) observer.observe(element)
+        return () => observer.disconnect()
+    }, [ref])
+    const [anchor, setAnchor] = useState(0)
+    if (!fit || fit.full === 0) return { start: 0, end: parts }
+    const fixed = (PIPES.length - parts) * fit.sealed + (PIPES.length - 1) * fit.gap
+    let capacity = parts
+    while (capacity > 3 && fixed + capacity * fit.full + (parts - capacity) * fit.collapsed > fit.room) capacity--
+    const start = Math.min(Math.max(0, selected - capacity + 1, Math.min(anchor, selected)), parts - capacity)
+    if (start !== anchor) setAnchor(start)
+    return { start, end: start + capacity }
+}
+
 const Lanes = ({ controller }: { controller: Controller }) => {
     const parts = useSelector(() => game$.target.parts.get())
+    const selected = useSelector(game$.selected)
     const phase = useSelector(() => degrees(game$.tones.get().length))
     const canUndo = useSelector(() => game$.tones.get().length > game$.target.base.get())
+    const ref = useRef<HTMLOListElement>(null)
+    const { start, end } = useLaneCapacity(ref, parts, selected)
     return (
         <section className="panel lanes" aria-label="Flute parts">
             <header className="panel-head">
@@ -450,10 +494,10 @@ const Lanes = ({ controller }: { controller: Controller }) => {
                     </Button>
                 </div>
             </header>
-            <ol>
+            <ol ref={ref}>
                 {PIPES.map((pipe, index) =>
                     index < parts ? (
-                        <Lane key={pipe.name} controller={controller} pipe={index} />
+                        <Lane key={pipe.name} controller={controller} pipe={index} collapsed={index < start || index >= end} />
                     ) : (
                         <li key={pipe.name} className="lane sealed" style={hueStyle(index)} title={`${pipe.name} · sealed`}>
                             <span>H{pipe.harmonic}</span>
@@ -570,7 +614,8 @@ const Console = () => {
     const log = useSelector(game$.log)
     const ref = useRef<HTMLOListElement>(null)
     useEffect(() => {
-        ref.current?.lastElementChild?.scrollIntoView({ block: 'nearest' })
+        const list = ref.current
+        if (list) list.scrollTop = list.scrollHeight
     }, [log])
     return (
         <section className="panel console">

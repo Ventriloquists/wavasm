@@ -151,7 +151,12 @@ are shown in the locked-parts formulas rather than pills below each flute.
 The selected strip's footer previews the next phase or live note.
 The entire strip selects the part, with a colored rail and keyboard focus outline.
 Container queries compact narrow strips without truncating values; on mobile,
-strips become horizontal rows. Parts beyond the level's `parts` are drawn as
+strips become horizontal rows. A ResizeObserver expands only as many rows
+as fit between the list and the sticky input bar (at least 3), in a window
+that moves minimally to keep the selected part expanded; the rest collapse to
+thin, still selectable rows showing name and Σ. The mobile layout reserves
+clearance below the bank for the sticky controls. Page loads start at the top;
+stdout follows its newest entry without scrolling the page. Parts beyond the level's `parts` are drawn as
 narrow sealed slots without canvases. A charging breath fills the curve from
 the bottom, while a faint area under each waveform shows its displacement.
 Assist overlays only the current layer's authored per-part waves, excluding

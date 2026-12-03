@@ -1233,6 +1233,12 @@ kbd {
 /* ---------- compact ---------- */
 
 @media (max-width: 900px) {
+    html {
+        --controls-height: 64px;
+        --controls-clearance: calc(var(--controls-height) + 8px + env(safe-area-inset-bottom));
+        scroll-padding-bottom: var(--controls-clearance);
+    }
+
     body {
         overflow: auto;
     }
@@ -1257,7 +1263,13 @@ kbd {
         grid-template: 'scope' minmax(340px, 42vh) 'lanes' auto 'side' auto / minmax(0, 1fr);
     }
 
+    .lanes {
+        margin-bottom: var(--controls-clearance);
+    }
+
     .lanes ol {
+        --lane-collapsed: 30px;
+        --lane-sealed: 22px;
         flex-direction: column;
     }
 
@@ -1270,6 +1282,39 @@ kbd {
             'head wave level' 64px
             'shift shift shift' auto
             / 100px minmax(0, 1fr) 92px;
+    }
+
+    .lane.collapsed .lane-control {
+        grid-template: 'head level' calc(var(--lane-collapsed) - 3px) / minmax(0, 1fr) auto;
+    }
+
+    .lane.collapsed .lane-head {
+        grid-template-columns: auto auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        padding-block: 0;
+    }
+
+    .lane.collapsed .lane-meta {
+        grid-column: auto;
+        justify-content: flex-start;
+        gap: 8px;
+    }
+
+    .lane.collapsed .lane-level {
+        flex-direction: row;
+        gap: 8px;
+        margin: 0;
+        padding-block: 0;
+    }
+
+    .lane.collapsed .lane-amplitude {
+        font-size: 12px;
+    }
+
+    .lane.collapsed .pipe,
+    .lane.collapsed .lane-shift {
+        display: none;
     }
 
     .lane-head {
@@ -1291,7 +1336,7 @@ kbd {
     }
 
     .lane.sealed {
-        flex-basis: 22px;
+        flex-basis: var(--lane-sealed);
         flex-direction: row;
         padding: 0 8px;
     }
@@ -1309,7 +1354,7 @@ kbd {
         position: sticky;
         bottom: 0;
         grid-template-columns: 1fr 2fr 1fr;
-        height: 64px;
+        height: var(--controls-height);
     }
 
     .key small {
