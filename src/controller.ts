@@ -1,3 +1,4 @@
+import { batch } from '@legendapp/state'
 import { useEffect, useState } from 'react'
 
 import { AudioEngine } from './engine/audio.ts'
@@ -59,15 +60,25 @@ class Controller {
             this.chord = chordIntent()
             this.popped = 0
             if (this.chord === 'advance') advance()
-            else if (this.chord === 'rewind') this.rewind(0)
+            else if (this.chord === 'rewind')
+                batch(() => {
+                    game$.rewinding.set(true)
+                    this.rewind(0)
+                })
             else startCharge()
         },
         charge: (amplitude, held) => {
             if (this.chord === 'rewind') this.rewind(held)
             else if (this.chord === 'breathe' && game$.charging.peek()) game$.charge.set(amplitude)
         },
-        commit: commitCharge,
-        cancel: cancelCharge,
+        commit: () => {
+            game$.rewinding.set(false)
+            commitCharge()
+        },
+        cancel: () => {
+            game$.rewinding.set(false)
+            cancelCharge()
+        },
     })
     private frame = 0
     private holding = false

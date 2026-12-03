@@ -594,6 +594,7 @@ const InputBar = ({ controller }: { controller: Controller }) => {
     const charge = useSelector(game$.charge)
     const charging = useSelector(game$.charging)
     const solved = useSelector(() => game$.status.get() === 'solved')
+    const rewinding = useSelector(game$.rewinding)
     const full = useSelector(() => game$.tones.get().length >= game$.target.tones.get().length)
     const down = (event: PointerEvent<HTMLButtonElement>, side?: Side) => {
         event.preventDefault()
@@ -626,7 +627,7 @@ const InputBar = ({ controller }: { controller: Controller }) => {
                 <small>or ←</small>
             </Button>
             <Button
-                className={`charge ${charging ? 'active' : ''}`}
+                className={`charge ${charging ? 'active' : rewinding ? 'rewinding' : ''}`}
                 onPointerDown={(event) => down(event)}
                 onPointerUp={up}
                 onPointerCancel={controller.stop}
@@ -649,12 +650,12 @@ const InputBar = ({ controller }: { controller: Controller }) => {
                 <span className="charge-fill" aria-hidden="true" />
                 <span className="charge-text">
                     {charging
-                        ? `amplitude ${Math.round(charge * 100)}% · release to lock in`
+                        ? `amplitude ${Math.round(charge * 100)}% · release to lock`
                         : solved
                           ? 'locked · both shifts or ↵ to continue'
-                          : full
-                            ? 'slots full · Enter or both shifts to pop · hold to rewind'
-                            : 'raise amplitude · hold Enter, both shifts, or this bar'}
+                          : full || rewinding
+                            ? 'slots filled · L+R-SHIFT or ↵ to rewind'
+                            : 'L+R-SHIFT or ↵ to raise amplitude'}
                 </span>
             </Button>
             <Button className="key" aria-label="Next part" {...side('right')}>

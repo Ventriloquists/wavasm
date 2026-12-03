@@ -27,6 +27,8 @@ interface GameState {
     tones: Tone[]
     charge: number
     charging: boolean
+    /** A held chord is popping tones; transient like `charging`. */
+    rewinding: boolean
     status: 'playing' | 'solved'
     sound: boolean
     audio: 'locked' | 'ready' | 'error'
@@ -49,6 +51,7 @@ export const game$ = observable<GameState>({
     tones: [],
     charge: 0,
     charging: false,
+    rewinding: false,
     status: 'playing',
     sound: true,
     audio: 'locked',

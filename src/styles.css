@@ -880,6 +880,7 @@ kbd {
     border: 1px solid var(--line);
     font-size: 11px;
     white-space: nowrap;
+    opacity: 0.5;
 }
 
 .locked-parts li.filled .op,
@@ -890,20 +891,25 @@ kbd {
 .locked-parts li.filled {
     border-top-color: oklch(0.8 0.16 var(--hue) / 0.65);
     animation: part-lock 260ms ease-out;
+    opacity: 0.75;
 }
 
 .locked-parts li.stacked {
     opacity: 0.55;
     animation: none;
+    opacity: 1;
 }
 
 .locked-parts li.charging {
     border-color: var(--accent);
     background: oklch(0.8 0.16 var(--hue) / 0.08);
+    opacity: 1;
 }
 
 .locked-parts li.next:not(.charging) {
+    border-color: rgba(255, 255, 255, 0.15);
     background: rgb(255 255 255 / 0.03);
+    opacity: 1;
 }
 
 .lane-actions .chip:disabled {
@@ -1038,8 +1044,12 @@ kbd {
     border-right: 2px solid var(--signal);
 }
 
-.charge.active {
+.charge.active,
+.charge.rewinding {
     border-color: var(--signal) !important;
+}
+
+.charge.active {
     color: #fff;
 }
 
@@ -1189,6 +1199,7 @@ kbd {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
     .more-trigger i,
     .more-panel {
         transition: none;
