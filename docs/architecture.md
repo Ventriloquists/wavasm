@@ -42,7 +42,7 @@ are unused since the 3D instrument was replaced.
 src/engine/   framework-free engine: signal, levels, input, audio, display
 src/state.ts  Legend State store and game transitions
 src/controller.ts  binds input, audio, and display to the store
-src/App.tsx   panels: scope with locked-parts footer, parts array, objective, stdout, input bar
+src/App.tsx   panels: scope, locked parts, parts array, objective, stdout, input bar
 ```
 
 ## Signal model
@@ -139,7 +139,16 @@ previews each note as a wave and full
 `a·sin(hθ + φ)` formula, then briefly highlights its slot and flute strip on
 release (respecting reduced motion). This headerless strip retains
 stacked-prefix markers and assist hints, and scrolls horizontally when slots
-do not fit. Pop and clear sit in the flute-parts header. The flute-parts
+do not fit. Layout follows the game's CSS viewport (the frame size when
+embedded), not the device type, pixel density or input method:
+
+| Viewport | Locked parts and panels | Scrolling |
+| --- | --- | --- |
+| Landscape, height < 680px, any width | Vertical column to the right of both the scope and flute selector; objective and stdout below | The workspace scrolls between the top bar and input controls. The instrument keeps at least 320px of height so the plot does not collapse. |
+| Width ≤ 900px, unless the rule above applies | Horizontal slots under the scope, stacked flute rows, then objective and stdout | The page scrolls; input controls stick to the bottom. Square viewports count as portrait. |
+| Otherwise | Horizontal slots under the scope, flute strips below, objective and stdout alongside | Panels fit the viewport; overflowing slot and log lists scroll independently. |
+
+Pop and clear sit in the flute-parts header. The flute-parts
 panel is a bank of selectable channel strips below the scope. Each strip
 groups its name, keyboard shortcut, harmonic and sine formula above a gridded
 one-cycle component wave. Each placed note remains as a faint background wave,

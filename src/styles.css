@@ -356,19 +356,26 @@ kbd {
 
 .workspace {
     display: grid;
-    grid-template:
-        'scope side' minmax(0, 1fr) 'lanes side' auto
-        / minmax(0, 1fr) clamp(300px, 25vw, 380px);
+    grid-template: 'instrument side' minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 25vw, 380px);
     gap: 6px;
+    min-height: 0;
+}
+
+.instrument {
+    grid-area: instrument;
+    display: grid;
+    grid-template: 'scope' minmax(0, 1fr) 'locked' auto 'lanes' auto / minmax(0, 1fr);
     min-height: 0;
 }
 
 .scope {
     grid-area: scope;
+    border-bottom: 0;
 }
 
 .lanes {
     grid-area: lanes;
+    margin-top: 6px;
 }
 
 .side {
@@ -847,9 +854,7 @@ kbd {
 }
 
 .locked-parts {
-    flex: none;
-    min-width: 0;
-    border-top: 1px solid var(--line);
+    grid-area: locked;
 }
 
 .lane-actions {
@@ -1232,7 +1237,118 @@ kbd {
 
 /* ---------- compact ---------- */
 
-@media (max-width: 900px) {
+@media (orientation: landscape) and (height < 680px) {
+    .topbar {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        gap: 6px;
+    }
+
+    .chips {
+        flex-wrap: nowrap;
+    }
+
+    .brand .dim,
+    .scope .panel-head .dim,
+    .lane-actions kbd,
+    .key small {
+        display: none;
+    }
+
+    .workspace {
+        grid-template: 'instrument' max(320px, 100%) 'side' max-content / minmax(0, 1fr);
+        overflow-y: auto;
+    }
+
+    .instrument {
+        grid-template: 'scope locked' minmax(0, 1fr) 'lanes locked' auto / minmax(0, 1fr) clamp(164px, 22vw, 220px);
+        gap: 4px;
+    }
+
+    .scope {
+        border-bottom: 1px solid var(--line);
+    }
+
+    .mix-formula {
+        padding-block: 2px;
+    }
+
+    .plot {
+        margin-block: 4px 18px;
+    }
+
+    .lock {
+        padding: 4px 12px;
+        gap: 2px;
+        white-space: nowrap;
+    }
+
+    .lock strong {
+        font-size: 15px;
+    }
+
+    .locked-parts ol {
+        flex-direction: column;
+        overflow: hidden auto;
+        padding: 4px;
+    }
+
+    .locked-parts li {
+        flex: none;
+    }
+
+    .lanes {
+        margin: 0;
+    }
+
+    .lane-actions>.dim,
+    .lane-meta {
+        display: none;
+    }
+
+    .lanes ol {
+        padding: 4px;
+        overflow-x: auto;
+    }
+
+    .lane:not(.sealed) {
+        min-width: 68px;
+    }
+
+    .lane-control {
+        grid-template-rows: auto 24px auto auto;
+    }
+
+    .lane-head,
+    .lane-level,
+    .lane-shift {
+        padding: 2px 4px;
+    }
+
+    .lane-level {
+        flex-direction: row;
+        margin: 0;
+    }
+
+    .lane-amplitude {
+        font-size: 13px;
+    }
+
+    .lane-shift {
+        min-height: 18px;
+    }
+
+    .side {
+        grid-template-rows: auto 120px;
+    }
+
+    .inputbar {
+        grid-template-columns: 1fr 2fr 1fr;
+        height: 44px;
+    }
+}
+
+@media (max-width: 900px) and (orientation: portrait), (max-width: 900px) and (min-height: 680px) {
     html {
         --controls-height: 64px;
         --controls-clearance: calc(var(--controls-height) + 8px + env(safe-area-inset-bottom));
@@ -1260,7 +1376,11 @@ kbd {
     }
 
     .workspace {
-        grid-template: 'scope' minmax(340px, 42vh) 'lanes' auto 'side' auto / minmax(0, 1fr);
+        grid-template: 'instrument' auto 'side' auto / minmax(0, 1fr);
+    }
+
+    .instrument {
+        grid-template-rows: minmax(220px, calc(max(340px, 42vh) - 100px)) auto auto;
     }
 
     .lanes {

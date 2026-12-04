@@ -319,7 +319,6 @@ const Scope = ({ controller }: { controller: Controller }) => {
                     </div>
                 )}
             </div>
-            <LockedParts controller={controller} />
         </section>
     )
 }
@@ -569,11 +568,17 @@ const LockedParts = ({ controller }: { controller: Controller }) => {
     const ref = useRef<HTMLOListElement>(null)
     useEffect(() => {
         const list = ref.current!
-        const slot = list.children[Math.min(tones.length, level.tones.length - 1)]
-        if (slot instanceof HTMLElement) list.scrollLeft = slot.offsetLeft - list.offsetLeft
+        const reveal = () => {
+            const slot = list.children[Math.min(tones.length, level.tones.length - 1)]
+            if (slot instanceof HTMLElement) list.scrollTo(slot.offsetLeft - list.clientLeft, slot.offsetTop - list.clientTop)
+        }
+        const resize = new ResizeObserver(reveal)
+        resize.observe(list)
+        reveal()
+        return () => resize.disconnect()
     }, [tones.length, level.code, level.tones.length])
     return (
-        <section className="locked-parts" aria-label="Locked in parts">
+        <section className="panel locked-parts" aria-label="Locked in parts">
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling through ordered slots. */}
             <ol ref={ref} tabIndex={0} aria-label="Ordered signal slots">
                 {level.tones.map((hint, index) => {
@@ -743,8 +748,8 @@ const Manual = ({ controller }: { controller: Controller }) => {
                             <dt>2. add</dt>
                             <dd>
                                 Hold the wide bar at the bottom, <kbd>Enter</kbd>, or both <kbd>Shift</kbd> keys together to raise
-                                amplitude. Hold longer for a stronger note, up to 2 seconds. Release to lock it into the horizontal
-                                parts bar. Let go of all held keys before adding another.
+                                amplitude. Hold longer for a stronger note, up to 2 seconds. Release to lock it into the next
+                                slot. Let go of all held keys before adding another.
                             </dd>
                             <dt>3. match</dt>
                             <dd>
@@ -811,8 +816,11 @@ export default function App() {
         <div className="screen">
             <TopBar controller={controller} />
             <main className="workspace">
-                <Scope controller={controller} />
-                <Lanes controller={controller} />
+                <div className="instrument">
+                    <Scope controller={controller} />
+                    <LockedParts controller={controller} />
+                    <Lanes controller={controller} />
+                </div>
                 <aside className="side">
                     <Objective controller={controller} />
                     <Console />
