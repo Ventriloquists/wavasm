@@ -578,7 +578,7 @@ const LockedParts = ({ controller }: { controller: Controller }) => {
         return () => resize.disconnect()
     }, [tones.length, level.code, level.tones.length])
     return (
-        <section className="panel locked-parts" aria-label="Locked in parts">
+        <section className="panel locked-parts" aria-label="Slots">
             {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling through ordered slots. */}
             <ol ref={ref} tabIndex={0} aria-label="Ordered signal slots">
                 {level.tones.map((hint, index) => {
@@ -742,20 +742,18 @@ const Manual = ({ controller }: { controller: Controller }) => {
                         <dl>
                             <dt>1. choose</dt>
                             <dd>
-                                Click or tap a part below the wave to choose its sound. On a keyboard, tap the left or right{' '}
-                                <kbd>Shift</kbd> key (or <kbd>←</kbd> / <kbd>→</kbd>) to move between parts.
+                                Tap the left or right <kbd>Shift</kbd> key (or <kbd>←</kbd> / <kbd>→</kbd>) to move between parts.
                             </dd>
                             <dt>2. add</dt>
                             <dd>
-                                Hold the wide bar at the bottom, <kbd>Enter</kbd>, or both <kbd>Shift</kbd> keys together to raise
-                                amplitude. Hold longer for a stronger note, up to 2 seconds. Release to lock it into the next
-                                slot. Let go of all held keys before adding another.
+                                Hold the wide bar at the bottom or both <kbd>Shift</kbd> keys together to raise the amplitude. Hold
+                                longer for a stronger note, up to 2 seconds. Release to lock it into the next slot. Let go of all held
+                                keys before adding another.
                             </dd>
                             <dt>3. match</dt>
                             <dd>
-                                Each note fills one slot in “locked in parts.” Fill all the slots and reach at least {MATCH_THRESHOLD}%
-                                match to solve the puzzle (“locked”). Then tap the bottom bar or press both <kbd>Shift</kbd> keys to
-                                continue.
+                                Fill all the slots to recreate the target wave and reach at least {MATCH_THRESHOLD}% match to solve the
+                                puzzle to continue.
                             </dd>
                         </dl>
                         <Collapsible.Root className="more">
@@ -802,7 +800,7 @@ const Manual = ({ controller }: { controller: Controller }) => {
                             </Collapsible.Panel>
                         </Collapsible.Root>
                     </div>
-                    <Dialog.Close className="action primary">Let's play</Dialog.Close>
+                    <Dialog.Close className="action primary">continue</Dialog.Close>
                 </Dialog.Popup>
             </Dialog.Portal>
         </Dialog.Root>
