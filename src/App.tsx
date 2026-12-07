@@ -742,7 +742,8 @@ const Manual = ({ controller }: { controller: Controller }) => {
                         <dl>
                             <dt>1. choose</dt>
                             <dd>
-                                Tap the left or right <kbd>Shift</kbd> key (or <kbd>←</kbd> / <kbd>→</kbd>) to move between parts.
+                                Tap the left or right <kbd>Shift</kbd> key (or <kbd>←</kbd> / <kbd>→</kbd>) to choose which part to
+                                add. Order matters!
                             </dd>
                             <dt>2. add</dt>
                             <dd>
